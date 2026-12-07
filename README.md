@@ -83,15 +83,6 @@ cp .env.example .env      # Windows: copy .env.example .env
 | `TWITCH_RECORDINGS_DIR` | — | `chat_logs` | Папка для записей. Относительный путь считается от папки проекта |
 | `TWITCH_AUTH_BASE` | — | `http://localhost:4343/oauth` | Адрес OAuth-страницы бота |
 
-> ```gitignore
-> .env
-> tokens.db
-> chat_logs/
-> __pycache__/
-> .venv/
-> ```
->
-> Если секрет уже где-то засветился, сбросьте его (**Reset Secret**) в консоли Twitch.
 
 ## 🚀 Запуск
 
