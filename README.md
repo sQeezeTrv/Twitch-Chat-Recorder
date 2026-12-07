@@ -42,8 +42,8 @@
 ### 2. Зависимости
 
 ```bash
-git clone https://github.com/<ваш-логин>/<репозиторий>.git
-cd <репозиторий>
+git clone https://github.com/sQeezeTrv/Twitch-Chat-Recorder.git
+cd <TwitchChatRecorder>
 
 python -m venv .venv
 # Linux/macOS:
