@@ -83,9 +83,6 @@ cp .env.example .env      # Windows: copy .env.example .env
 | `TWITCH_RECORDINGS_DIR` | — | `chat_logs` | Папка для записей. Относительный путь считается от папки проекта |
 | `TWITCH_AUTH_BASE` | — | `http://localhost:4343/oauth` | Адрес OAuth-страницы бота |
 
-> [!WARNING]
-> **Никогда не публикуйте `.env` и `tokens.db`.** В них лежат секреты и токены доступа. Добавьте их в `.gitignore`:
->
 > ```gitignore
 > .env
 > tokens.db
@@ -178,10 +175,9 @@ flowchart LR
 
 ## 👥 Авторы
 
-- **Вы**: идея, исходный код бота, постановка задач
+- **sQeezeTrv**: идея, исходный код бота, постановка задач
 - **[Claude](https://www.anthropic.com/claude)** (Anthropic): соавтор. Вынес настройки в `.env`, написал интерфейс на `tkinter`, запуск бота в отдельном потоке и потокобезопасные логи, составил документацию
 
-Чтобы отметить соавторство в истории коммитов GitHub, добавьте в конец сообщения коммита строку:
 
 ```
 Co-authored-by: Claude <noreply@anthropic.com>
