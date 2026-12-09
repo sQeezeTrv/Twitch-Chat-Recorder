@@ -121,7 +121,7 @@ python bot_core.py
 ```mermaid
 flowchart LR
     subgraph Main["Главный поток"]
-        GUI["gui.py<br/>tkinter / pyside"]
+        GUI["gui.py<br/>tkinter/pyside"]
     end
     subgraph Worker["Поток бота"]
         Loop["asyncio loop"] --> Bot["Bot (twitchio)"]
