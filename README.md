@@ -1,6 +1,6 @@
 # 🎙️ Twitch Chat Recorder
 
-Лёгкий Twitch-бот для **записи чата в текстовые файлы** с подсчётом контрольных сумм (SHA256 и MD5) и простым окном управления на `tkinter`.
+Лёгкий Twitch-бот для **записи чата в текстовые файлы** с подсчётом контрольных сумм (SHA256 и MD5) и простым окном управления на `tkinter` или `pyside`.
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)
 ![twitchio](https://img.shields.io/badge/twitchio-3.x-9146FF?logo=twitch&logoColor=white)
@@ -12,7 +12,7 @@
 - 📝 **Запись чата** в файл с таймстампом каждого сообщения: `[2026-12-07 21:30:05] nickname: текст`
 - 🔐 **SHA256 и MD5** готового файла записи, чтобы потом можно было подтвердить, что лог не менялся
 - 💬 Команды в чате: `!up` и `!rec`
-- 🖥️ **Окно на стандартном `tkinter`**: настройки, кнопки старта и остановки, статус и живой лог
+- 🖥️ **Окно на стандартных `tkinter` / `pyside`**: настройки, кнопки старта и остановки, статус и живой лог
 - ⚙️ Настройки и секреты в `.env`, без секретов в коде
 - 🧵 Бот работает в отдельном потоке, окно не зависает
 - 🛑 Корректная остановка: файлы записей закрываются, хэши пишутся в лог
@@ -121,7 +121,7 @@ python bot_core.py
 ```mermaid
 flowchart LR
     subgraph Main["Главный поток"]
-        GUI["gui.py<br/>tkinter/pyside"]
+        GUI["gui.py<br/>tkinter / pyside"]
     end
     subgraph Worker["Поток бота"]
         Loop["asyncio loop"] --> Bot["Bot (twitchio)"]
