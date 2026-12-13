@@ -1,0 +1,151 @@
+"""Settings panel construction for the main window.
+
+The window remains the controller for now; this builder keeps the existing
+callbacks and widget attributes intact while isolating the layout code.
+"""
+from ._common import *
+from .helpers import make_card, make_form, muted_label
+
+
+def build_settings_panel(window) -> QWidget:
+    """Build the settings form and attach its widgets to the owning window."""
+    self = window
+        self.edits: dict[str, QLineEdit] = {}
+        self.spins: dict[str, QSpinBox] = {}
+        self._inputs: list[QWidget] = []
+    
+        def line(key, placeholder="", secret=False):
+            edit = QLineEdit(placeholderText=placeholder)
+            if secret:
+                edit.setEchoMode(QLineEdit.EchoMode.Password)
+            edit.textChanged.connect(self._on_field_changed)
+            edit.textChanged.connect(lambda *_, e=edit: self._set_invalid(e, False))
+            self.edits[key] = edit
+            self._inputs.append(edit)
+            return edit
+    
+        def spin(key, lo, hi, suffix, special=None):
+            box = QSpinBox()
+            box.setRange(lo, hi)
+            box.setSuffix(suffix)
+            if special:
+                box.setSpecialValueText(special)
+            box.setMinimumWidth(140)
+            box.valueChanged.connect(self._on_field_changed)
+            self.spins[key] = box
+            self._inputs.append(box)
+            return box
+    
+        def with_button(widget, button):
+            row = QWidget()
+            lay = QHBoxLayout(row)
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.setSpacing(6)
+            lay.addWidget(widget, 1)
+            lay.addWidget(button)
+            return row
+    
+        # --- приложение Twitch ---
+        app_card, app_lay = make_card("Приложение Twitch")
+        form = make_form()
+        form.addRow("Client ID", line("TWITCH_CLIENT_ID", "из dev.twitch.tv/console"))
+        secret = line("TWITCH_CLIENT_SECRET", "обязателен", secret=True)
+        eye = QToolButton(text="Показать", checkable=True)
+        eye.toggled.connect(lambda on: (
+            secret.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password),
+            eye.setText("Скрыть" if on else "Показать"),
+        ))
+        form.addRow("Client Secret", with_button(secret, eye))
+        form.addRow("OAuth-адрес", line("TWITCH_AUTH_BASE", "http://localhost:4343/oauth"))
+        app_lay.addLayout(form)
+    
+        # --- аккаунты ---
+        acc_card, acc_lay = make_card("Аккаунты")
+        form = make_form()
+        form.addRow("Бот", line("TWITCH_BOT_ID", "логин или числовой ID"))
+        form.addRow("Владелец канала", line("TWITCH_OWNER_ID", "логин или числовой ID"))
+        acc_lay.addLayout(form)
+        self.auto_ids_chk = QCheckBox("Сохранять найденные по нику ID в .env")
+        self.auto_ids_chk.toggled.connect(self._on_field_changed)
+        self._inputs.append(self.auto_ids_chk)
+        acc_lay.addWidget(self.auto_ids_chk)
+        self.lookup_btn = QPushButton("Проверить ники на Twitch")
+        self.lookup_btn.clicked.connect(self._on_lookup)
+        self._inputs.append(self.lookup_btn)
+        self.lookup_result = muted_label()
+        self.lookup_result.setTextFormat(Qt.TextFormat.RichText)
+        self.lookup_result.hide()
+        self.edits["TWITCH_CLIENT_ID"].textChanged.connect(lambda *_: self.lookup_result.hide())
+        self.edits["TWITCH_CLIENT_SECRET"].textChanged.connect(lambda *_: self.lookup_result.hide())
+        acc_lay.addWidget(self.lookup_btn)
+        acc_lay.addWidget(self.lookup_result)
+    
+        # --- запись ---
+        rec_card, rec_lay = make_card("Запись чата")
+        form = make_form()
+        rec_dir = line("TWITCH_RECORDINGS_DIR", "chat_logs")
+        rec_dir.editingFinished.connect(lambda: self.rec_panel.set_dir(self._recordings_dir()))
+        browse = QPushButton("Обзор…")
+        browse.clicked.connect(self._on_browse_dir)
+        self._inputs.append(browse)
+        form.addRow("Папка", with_button(rec_dir, browse))
+        form.addRow("Опрос эфира", spin("TWITCH_STREAM_POLL_SEC", 10, 3600, " сек"))
+        form.addRow("Хранить логи", spin("TWITCH_MAX_LOG_AGE_DAYS", 0, 3650, " дн.", special="всегда"))
+        rec_lay.addLayout(form)
+        self.auto_rec_chk = QCheckBox("Автозапись: старт и стоп вместе с эфиром")
+        self.auto_rec_chk.toggled.connect(self._on_field_changed)
+        self._inputs.append(self.auto_rec_chk)
+        rec_lay.addWidget(self.auto_rec_chk)
+    
+        # --- авторизация ---
+        auth_card, auth_lay = make_card("Авторизация")
+        auth_lay.addWidget(muted_label(
+            "Кнопки работают, пока бот запущен: вход идёт через его локальный сервер. "
+            "В OAuth Redirect URLs приложения должен быть адрес «OAuth-адрес/callback»."
+        ))
+        row = QHBoxLayout()
+        self.auth_bot_btn = QPushButton("Войти как бот")
+        self.auth_owner_btn = QPushButton("Войти как владелец")
+        self.auth_bot_btn.clicked.connect(lambda: self._open_auth(core.BOT_SCOPES))
+        self.auth_owner_btn.clicked.connect(lambda: self._open_auth(core.OWNER_SCOPES))
+        row.addWidget(self.auth_bot_btn)
+        row.addWidget(self.auth_owner_btn)
+        auth_lay.addLayout(row)
+    
+        inner = QWidget()
+        inner_lay = QVBoxLayout(inner)
+        inner_lay.setContentsMargins(0, 0, 6, 0)
+        inner_lay.setSpacing(12)
+        for card in (app_card, acc_card, rec_card, auth_card):
+            inner_lay.addWidget(card)
+        inner_lay.addStretch(1)
+    
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(inner)
+    
+        # --- кнопки действий (всегда видны внизу) ---
+        self.save_btn = QPushButton("Сохранить")
+        self.save_btn.clicked.connect(self._on_save)
+        self._inputs.append(self.save_btn)
+        self.start_btn = QPushButton("▶  Запустить")
+        self.start_btn.setProperty("kind", "primary")
+        self.start_btn.clicked.connect(self._on_start)
+        self.stop_btn = QPushButton("■  Остановить")
+        self.stop_btn.setProperty("kind", "danger")
+        self.stop_btn.clicked.connect(self._on_stop)
+        actions = QHBoxLayout()
+        actions.addWidget(self.save_btn)
+        actions.addStretch(1)
+        actions.addWidget(self.start_btn)
+        actions.addWidget(self.stop_btn)
+    
+        panel = QWidget()
+        panel.setMinimumWidth(360)
+        lay = QVBoxLayout(panel)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        lay.addWidget(scroll, 1)
+        lay.addLayout(actions)
+        return panel
