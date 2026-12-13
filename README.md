@@ -70,14 +70,13 @@ source .venv/bin/activate
 # Windows (PowerShell):
 .venv\Scripts\Activate.ps1
 
-pip install twitchio asqlite python-dotenv PySide6
+pip install -r requirements.txt
 ```
 
 > [!NOTE]
-> - `asqlite` не ставится с PyPI: `pip install git+https://github.com/Rapptz/asqlite.git`
-> - `python-dotenv` необязателен: без него `.env` читается встроенным парсером. Ставь, так надёжнее.
-> - `PySide6` нужен только окну. Для режима без окна (`core.py`, `service.py`) он не требуется.
-> - `certifi` подхватывается автоматически, если установлен.
+> - `requirements.txt` устанавливает все зависимости одной командой. В том числе `asqlite` напрямую из GitHub, поскольку пакет не опубликован на PyPI.
+> - `python-dotenv` и `certifi` — необязательные удобства; без них предусмотрены запасные варианты.
+> - `PySide6` нужен для графического интерфейса. Если нужен только режим без окна, его можно убрать из окружения.
 
 ### 3. Приложение Twitch
 
