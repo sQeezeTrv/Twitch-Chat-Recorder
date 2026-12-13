@@ -6,7 +6,7 @@ from ._common import *
 class AnimatedStack(QStackedWidget):
     """QStackedWidget с коротким горизонтальным переходом между страницами."""
 
-    DURATION_MS = 190
+    DURATION_MS = 380
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -89,7 +89,7 @@ class AnimatedStack(QStackedWidget):
         group.start()
 
 
-def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 190) -> None:
+def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 380) -> None:
     """Плавно прокручивает полосу, не создавая таймеров или потоков."""
     animation = getattr(owner, "_scroll_animation", None)
     if animation is not None:
@@ -132,7 +132,7 @@ class _SnapshotOverlay(QWidget):
         painter.end()
 
 
-def animate_widget_snapshot(owner: QWidget, snapshot: QPixmap, duration: int = 220) -> None:
+def animate_widget_snapshot(owner: QWidget, snapshot: QPixmap, duration: int = 440) -> None:
     """Растворяет снимок прежнего интерфейса поверх уже обновлённой темы."""
     previous = getattr(owner, "_theme_overlay", None)
     previous_animation = getattr(owner, "_theme_animation", None)
