@@ -112,8 +112,6 @@ def build_settings_panel(window) -> QWidget:
     row.addWidget(self.auth_owner_btn)
     auth_lay.addLayout(row)
 
-    from .animations import AnimatedStack
-
     window.settings_cards = {
         "app": app_card,
         "accounts": acc_card,
@@ -121,21 +119,10 @@ def build_settings_panel(window) -> QWidget:
         "auth": auth_card,
     }
     window.settings_pages = {}
-    settings_stack = AnimatedStack()
+    settings_stack = QTabWidget()
+    settings_stack.setDocumentMode(True)
+    settings_stack.setMovable(False)
     window.settings_stack = settings_stack
-
-    # Записи чата входят в то же меню, но сохраняют собственный интерфейс.
-    records_content = QWidget()
-    records_layout = QVBoxLayout(records_content)
-    records_layout.setContentsMargins(8, 8, 8, 8)
-    records_layout.setSpacing(10)
-    records_title = QLabel("Записи чата")
-    records_title.setObjectName("SettingsPageTitle")
-    records_layout.addWidget(records_title)
-    records_layout.addWidget(muted_label("Просмотр, поиск и управление локальными записями."))
-    records_layout.addWidget(window.rec_panel, 1)
-    settings_stack.addWidget(records_content)
-    window.settings_pages["recordings"] = records_content
 
     page_titles = {
         "app": "Приложение Twitch", "accounts": "Аккаунты",
@@ -146,6 +133,10 @@ def build_settings_panel(window) -> QWidget:
         "accounts": "Укажи аккаунт бота и канал, сообщения которого нужно записывать.",
         "recording": "Папка, параметры опроса эфира и автоматическая запись.",
         "auth": "Подключение бота и владельца канала через Twitch OAuth.",
+    }
+    tab_labels = {
+        "app": "Приложение", "accounts": "Аккаунты",
+        "recording": "Запись", "auth": "Авторизация",
     }
     for key, card in window.settings_cards.items():
         page_content = QWidget()
@@ -166,46 +157,8 @@ def build_settings_panel(window) -> QWidget:
         page.setWidgetResizable(True)
         page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         page.setWidget(page_content)
-        settings_stack.addWidget(page)
+        settings_stack.addTab(page, tab_labels[key])
         window.settings_pages[key] = page
-
-    # Внутренняя навигация объединяет записи и все настройки в одном разделе.
-    menu = QFrame()
-    menu.setObjectName("NavRail")
-    menu.setFixedWidth(176)
-    menu_layout = QVBoxLayout(menu)
-    menu_layout.setContentsMargins(6, 8, 6, 8)
-    menu_layout.setSpacing(6)
-    window.settings_nav_buttons = {}
-    nav_items = (
-        ("recordings", "▤  Записи чата"),
-        ("app", "T  Приложение"),
-        ("accounts", "@  Аккаунты"),
-        ("recording", "●  Запись"),
-        ("auth", "↗  Авторизация"),
-    )
-    for key, label in nav_items:
-        button = QToolButton()
-        button.setObjectName("NavButton")
-        button.setText(label)
-        button.setCheckable(True)
-        button.setAutoExclusive(True)
-        button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setMinimumHeight(40)
-        button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        button.clicked.connect(
-            lambda checked=False, k=key: settings_stack.setCurrentWidget(window.settings_pages[k])
-        )
-        menu_layout.addWidget(button)
-        window.settings_nav_buttons[key] = button
-    menu_layout.addStretch(1)
-    window.settings_nav_buttons["recordings"].setChecked(True)
-
-    content = QHBoxLayout()
-    content.setContentsMargins(0, 0, 0, 0)
-    content.setSpacing(8)
-    content.addWidget(menu)
-    content.addWidget(settings_stack, 1)
 
     # --- кнопки действий (всегда видны внизу) ---
     self.save_btn = QPushButton("Сохранить")
@@ -228,6 +181,6 @@ def build_settings_panel(window) -> QWidget:
     lay = QVBoxLayout(panel)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(10)
-    lay.addLayout(content, 1)
+    lay.addWidget(settings_stack, 1)
     lay.addLayout(actions)
     return panel
