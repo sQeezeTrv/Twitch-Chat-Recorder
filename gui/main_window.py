@@ -70,6 +70,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._viewer_info = None
         self._viewer_error = ""
         self._viewer_checked = False
+        self._auth_status_cache = "Проверяем…"
+        self._auth_status_checked_at = 0.0
         self._viewer_timer.start()
         self._poll_status()
         self._request_viewer_count()
@@ -251,26 +253,38 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         )
 
     def _auth_status_text(self, settings) -> str:
+        if time.monotonic() - self._auth_status_checked_at < 5:
+            return self._auth_status_cache
         if not settings.bot_id.isdigit() or not settings.owner_id.isdigit():
-            return "Укажи ID бота и канала"
+            self._auth_status_cache = "Укажи ID бота и канала"
+            self._auth_status_checked_at = time.monotonic()
+            return self._auth_status_cache
         if not core.DB_PATH.exists():
-            return "Токены ещё не сохранены"
+            self._auth_status_cache = "Токены ещё не сохранены"
+            self._auth_status_checked_at = time.monotonic()
+            return self._auth_status_cache
         try:
             uri = core.DB_PATH.as_uri() + "?mode=ro"
             with sqlite3.connect(uri, uri=True, timeout=0.2) as connection:
                 rows = connection.execute("SELECT user_id FROM tokens").fetchall()
             token_ids = {str(row[0]) for row in rows}
         except (sqlite3.Error, OSError):
-            return "База токенов недоступна"
+            self._auth_status_cache = "База токенов недоступна"
+            self._auth_status_checked_at = time.monotonic()
+            return self._auth_status_cache
         bot_ok = settings.bot_id in token_ids
         owner_ok = settings.owner_id in token_ids
         if bot_ok and owner_ok:
-            return "Бот и владелец подключены"
-        if bot_ok:
-            return "Бот подключён · владелец не авторизован"
-        if owner_ok:
-            return "Владелец подключён · бот не авторизован"
-        return "Токены не найдены"
+            result = "Бот и владелец подключены"
+        elif bot_ok:
+            result = "Бот подключён · владелец не авторизован"
+        elif owner_ok:
+            result = "Владелец подключён · бот не авторизован"
+        else:
+            result = "Токены не найдены"
+        self._auth_status_cache = result
+        self._auth_status_checked_at = time.monotonic()
+        return result
 
     def _viewer_display_text(self) -> str:
         settings = core.Settings.from_values(self._form_values())
