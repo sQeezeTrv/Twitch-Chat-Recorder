@@ -59,6 +59,9 @@ class Dashboard(QWidget):
         self.open_records_button.clicked.connect(self.window.show_recordings)
         for button in (self.start_button, self.stop_button, self.open_logs_button, self.open_records_button):
             actions.addWidget(button)
+        self.auth_status = muted_label("Авторизация: проверяем…")
+        self.auth_status.setObjectName("DashboardAuth")
+        quick_layout.addWidget(self.auth_status)
         quick_layout.addLayout(actions)
         lower.addWidget(quick_card, 3)
 
@@ -76,7 +79,7 @@ class Dashboard(QWidget):
 
     def update_data(self, *, state: str, uptime: str, recording_count: int,
                     files_count: int, setup_ready: bool, account: str,
-                    viewer_text: str, recent: list) -> None:
+                    auth_text: str, viewer_text: str, recent: list) -> None:
         labels = {"running": "● Запущен", "stopping": "● Останавливается…",
                   "stopped": "● Остановлен"}
         self.cards["bot"].setText(labels.get(state, state))
@@ -85,6 +88,7 @@ class Dashboard(QWidget):
         self.cards["recordings"].setText(f"{recording_count} активных")
         self.cards["files"].setText(str(files_count))
         self.cards["account"].setText(account)
+        self.auth_status.setText("Авторизация: " + auth_text)
         self.start_button.setEnabled(state == "stopped" and setup_ready)
         self.stop_button.setEnabled(state == "running")
         self.recent.setText("\n".join(text[-115:] for _level, text in reversed(recent))
