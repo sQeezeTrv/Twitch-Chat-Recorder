@@ -1,5 +1,5 @@
 from ._common import *
-from .theme import THEMES, QSS, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
+from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .workers import run_in_thread, lookup_logins
 from .helpers import open_path, reveal_in_explorer, muted_label
 from .log_panel import LogPanel
@@ -149,12 +149,14 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         for w in (self.state_pill, self.rec_pill, self.uptime_label):
             h.addWidget(w)
 
-        self.theme_btn = QToolButton()
-        self.theme_btn.setObjectName("ThemeButton")
-        self.theme_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        self.theme_btn.clicked.connect(self.toggle_theme)
-        h.addSpacing(6)
-        h.addWidget(self.theme_btn)
+        self.theme_switch = ThemeSwitch("Тёмная тема")
+        self.theme_switch.setObjectName("ThemeSwitch")
+        self.theme_switch.setToolTip("Переключить светлую и тёмную тему")
+        self.theme_switch.toggled.connect(
+            lambda enabled: self.set_theme_mode("dark" if enabled else "light")
+        )
+        h.addSpacing(8)
+        h.addWidget(self.theme_switch)
         return header
 
     def _build_settings_panel(self) -> QWidget:
@@ -195,15 +197,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.act_auth_owner = action(m, "Авторизовать владельца…", lambda: self._open_auth(core.OWNER_SCOPES))
 
         m = mb.addMenu("Вид")
-        theme_menu = m.addMenu("Тема")
-        group = QActionGroup(self)
-        self.theme_actions = {}
-        for mode, text in (("light", "Светлая"), ("dark", "Тёмная"), ("system", "Как в системе")):
-            act = action(theme_menu, text, lambda _=False, md=mode: self.set_theme_mode(md), checkable=True)
-            group.addAction(act)
-            self.theme_actions[mode] = act
+        action(m, "Следовать теме системы", self.use_system_theme)
         action(m, "Переключить тему", self.toggle_theme, "Ctrl+T")
-        self.theme_btn.setMenu(theme_menu)
         m.addSeparator()
         action(m, "Поиск по логу", self._focus_log_search, "Ctrl+F")
         action(m, "Очистить лог", self.log_panel.clear, "Ctrl+L")
@@ -239,11 +234,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         app.setStyleSheet(QSS.substitute(self._tokens, **arrow_images(self._tokens["muted"])))
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
-        self.theme_btn.setText("☾" if name == "dark" else "☀")
-        self.theme_btn.setToolTip("Переключить тему (Ctrl+T)")
-        act = self.theme_actions.get(self._theme_mode)
-        if act:
-            act.setChecked(True)
+        self.theme_switch.blockSignals(True)
+        self.theme_switch.setChecked(name == "dark")
+        self.theme_switch.blockSignals(False)
+        self.theme_switch.setToolTip(
+            "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
+        )
 
     def set_theme_mode(self, mode: str) -> None:
         self._theme_mode = mode
@@ -252,6 +248,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
     def toggle_theme(self) -> None:
         self.set_theme_mode("light" if self._effective_theme() == "dark" else "dark")
+
+    def use_system_theme(self) -> None:
+        """Вернуться к автоматическому следованию цветовой схеме ОС."""
+        self.set_theme_mode("system")
 
     # ---------- форма / .env ----------
 
