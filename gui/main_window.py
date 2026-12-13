@@ -586,6 +586,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             self.statusBar().showMessage("Настройки сохранены", 4000)
             core._gui_log(logging.INFO, f"Настройки сохранены: {core.ENV_PATH}")
             self.rec_panel.set_dir(self._recordings_dir())
+            self._request_viewer_count()
 
     def _on_browse_dir(self) -> None:
         current = self._recordings_dir()
