@@ -1,4 +1,5 @@
 from ._common import *
+from .animations import animate_scrollbar
 from .theme import THEMES, make_app_icon
 from .helpers import ElidedLabel
 from .badges import *
@@ -121,7 +122,7 @@ class ChatReader(QWidget):
         self.file_combo.activated.connect(self._on_combo)
         self.filter.textChanged.connect(lambda *_: self._filter_timer.start())
         self.live_chk.toggled.connect(lambda on: on and self._poll())
-        end_btn.clicked.connect(self._scroll_to_end)
+        end_btn.clicked.connect(self._animate_scroll_to_end)
         with_btn.clicked.connect(lambda: self._path and open_with_dialog(self, self._path))
 
     # ---- публичное ----
@@ -399,6 +400,9 @@ class ChatReader(QWidget):
     def _scroll_to_end(self) -> None:
         bar = self.view.verticalScrollBar()
         bar.setValue(bar.maximum())
+
+    def _animate_scroll_to_end(self) -> None:
+        animate_scrollbar(self.view.verticalScrollBar(), self.view.verticalScrollBar().maximum(), self)
 
     def _update_live(self) -> None:
         active = self._path is not None and self._is_active(self._path)
