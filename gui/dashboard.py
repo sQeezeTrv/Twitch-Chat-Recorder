@@ -91,5 +91,8 @@ class Dashboard(QWidget):
         self.auth_status.setText("Авторизация: " + auth_text)
         self.start_button.setEnabled(state == "stopped" and setup_ready)
         self.stop_button.setEnabled(state == "running")
-        self.recent.setText("\n".join(text[-115:] for _level, text in reversed(recent))
-                            if recent else "Пока нет сообщений")
+        recent_lines = []
+        for _level, message in reversed(recent):
+            message = str(message).strip()
+            recent_lines.append(message if len(message) <= 92 else message[:89].rstrip() + "…")
+        self.recent.setText("\n".join(recent_lines) if recent_lines else "Пока нет сообщений")
