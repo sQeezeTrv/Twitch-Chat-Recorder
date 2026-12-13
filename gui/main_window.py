@@ -234,9 +234,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         app.setStyleSheet(QSS.substitute(self._tokens, **arrow_images(self._tokens["muted"])))
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
-        self.theme_switch.blockSignals(True)
-        self.theme_switch.setChecked(name == "dark")
-        self.theme_switch.blockSignals(False)
+        self.theme_switch.setCheckedAnimated(name == "dark")
         self.theme_switch.setToolTip(
             "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
         )
