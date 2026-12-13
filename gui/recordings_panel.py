@@ -1,5 +1,6 @@
 from ._common import *
 from .theme import THEMES
+from .animations import AnimatedStack
 from .workers import run_in_thread
 from .helpers import human_size, muted_label, open_path, path_key, reveal_in_explorer
 from .chat_viewer import ChatReader, ChatReaderWindow, open_with_dialog
@@ -80,7 +81,7 @@ class RecordingsPanel(QWidget):
         self.reader.back_requested.connect(self.show_list)
         self.reader.detach_requested.connect(self._detach)
 
-        self.stack = QStackedWidget()
+        self.stack = AnimatedStack()
         self.stack.addWidget(list_page)
         self.stack.addWidget(self.reader)
         layout = QVBoxLayout(self)
