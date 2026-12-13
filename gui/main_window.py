@@ -1,5 +1,6 @@
 from ._common import *
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
+from .animations import AnimatedStack, animate_scrollbar, animate_widget_snapshot
 from .workers import run_in_thread, lookup_logins
 from .helpers import open_path, reveal_in_explorer, muted_label
 from .log_panel import LogPanel
@@ -79,34 +80,141 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         root.setSpacing(0)
         root.addWidget(self._build_header())
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(12)
-        splitter.addWidget(self._build_settings_panel())
+        body = QWidget()
+        body_layout = QHBoxLayout(body)
+        body_layout.setContentsMargins(10, 10, 10, 10)
+        body_layout.setSpacing(10)
 
         self.tabs = QTabWidget()
         self.log_panel = LogPanel()
         self.rec_panel = RecordingsPanel()
         self.rec_panel.message.connect(lambda msg: self.statusBar().showMessage(msg, 4000))
-        self.rec_panel.show_requested.connect(lambda: (self.tabs.setCurrentWidget(self.rec_panel), self._show_window()))
         self.tabs.addTab(self.log_panel, "Лог")
         self.tabs.addTab(self.rec_panel, "Записи чата")
-        splitter.addWidget(self.tabs)
-        splitter.setStretchFactor(0, 0)
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([400, 720])
-        self.splitter = splitter
 
-        body = QWidget()
-        body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(12, 12, 12, 12)
-        body_layout.addWidget(splitter)
+        self.settings_panel = self._build_settings_panel()
+        self.content_stack = AnimatedStack()
+        self.content_stack.addWidget(self.tabs)
+        self.content_stack.addWidget(self.settings_panel)
+        self.content_stack.setCurrentWidget(self.tabs)
+
+        self.sidebar = self._build_sidebar()
+        body_layout.addWidget(self.sidebar)
+        body_layout.addWidget(self.content_stack, 1)
         root.addWidget(body, 1)
         self.setCentralWidget(central)
+
+        self.rec_panel.show_requested.connect(
+            lambda: (self.content_stack.setCurrentWidget(self.tabs),
+                     self.tabs.setCurrentWidget(self.rec_panel), self._show_window())
+        )
 
         env_label = muted_label(f".env: {core.ENV_PATH}")
         env_label.setWordWrap(False)
         self.statusBar().addPermanentWidget(env_label)
+
+    def _build_sidebar(self) -> QWidget:
+        rail = QFrame()
+        rail.setObjectName("NavRail")
+        self._sidebar_expanded = bool(self.qs.value("sidebar_expanded", False, type=bool))
+        rail.setMinimumWidth(58)
+        rail.setMaximumWidth(176 if self._sidebar_expanded else 58)
+        layout = QVBoxLayout(rail)
+        layout.setContentsMargins(6, 8, 6, 8)
+        layout.setSpacing(7)
+
+        self._nav_items = []
+
+        def nav_button(glyph: str, label: str, tooltip: str, menu: QMenu | None = None):
+            button = QToolButton()
+            button.setObjectName("NavButton")
+            button.setText(f"{glyph}  {label}" if self._sidebar_expanded else glyph)
+            button.setToolTip(tooltip)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            button.setMinimumHeight(42)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            if menu is not None:
+                button.setMenu(menu)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            layout.addWidget(button)
+            self._nav_items.append((button, glyph, label))
+            return button
+
+        self.home_btn = nav_button("⌂", "Главная", "Лог и записи")
+        self.home_btn.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.tabs))
+
+        def section_menu(key: str, title: str) -> QMenu:
+            menu = QMenu(title, self)
+            open_action = menu.addAction(f"Открыть: {title}")
+            open_action.triggered.connect(lambda checked=False, k=key: self.show_settings_section(k))
+            return menu
+
+        app_menu = section_menu("app", "Приложение Twitch")
+        app_menu.addSeparator()
+        app_menu.addAction("Twitch Developer Console", lambda: QDesktopServices.openUrl(
+            QUrl("https://dev.twitch.tv/console/apps")
+        ))
+        nav_button("T", "Приложение", "Настройки приложения Twitch", app_menu)
+
+        accounts_menu = section_menu("accounts", "Аккаунты")
+        accounts_menu.addSeparator()
+        accounts_menu.addAction("Проверить ники", lambda: (self.show_settings_section("accounts"), self._on_lookup()))
+        nav_button("@", "Аккаунты", "Настройки аккаунтов и поиск ID", accounts_menu)
+
+        recording_menu = section_menu("recording", "Запись чата")
+        recording_menu.addSeparator()
+        recording_menu.addAction("Открыть папку записей", self.rec_panel.open_folder)
+        nav_button("●", "Запись", "Параметры записи чата", recording_menu)
+
+        auth_menu = section_menu("auth", "Авторизация")
+        auth_menu.addSeparator()
+        auth_menu.addAction("Войти как бот", lambda: self._open_auth(core.BOT_SCOPES))
+        auth_menu.addAction("Войти как владелец", lambda: self._open_auth(core.OWNER_SCOPES))
+        nav_button("↗", "Авторизация", "OAuth авторизация Twitch", auth_menu)
+
+        layout.addStretch(1)
+        self.sidebar_toggle = QToolButton()
+        self.sidebar_toggle.setObjectName("NavButton")
+        self.sidebar_toggle.setMinimumHeight(38)
+        self.sidebar_toggle.setToolTip("Развернуть или свернуть панель")
+        self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
+        layout.addWidget(self.sidebar_toggle)
+        self._update_sidebar_labels()
+        return rail
+
+    def _update_sidebar_labels(self) -> None:
+        for button, glyph, label in self._nav_items:
+            button.setText(f"{glyph}  {label}" if self._sidebar_expanded else glyph)
+        self.sidebar_toggle.setText("‹  Свернуть" if self._sidebar_expanded else "›")
+
+    def _toggle_sidebar(self) -> None:
+        self._sidebar_expanded = not self._sidebar_expanded
+        self.qs.setValue("sidebar_expanded", self._sidebar_expanded)
+        self._update_sidebar_labels()
+        animation = getattr(self, "_sidebar_animation", None)
+        if animation is not None:
+            animation.stop()
+            animation.deleteLater()
+        animation = QPropertyAnimation(self.sidebar, b"maximumWidth", self)
+        animation.setDuration(180)
+        animation.setStartValue(self.sidebar.maximumWidth())
+        animation.setEndValue(176 if self._sidebar_expanded else 58)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._sidebar_animation = animation
+        animation.finished.connect(lambda a=animation: a.deleteLater())
+        animation.start()
+
+    def show_settings_section(self, key: str) -> None:
+        card = self.settings_cards.get(key)
+        if card is None:
+            return
+        self.content_stack.setCurrentWidget(self.settings_panel)
+        QTimer.singleShot(35, lambda c=card: animate_scrollbar(
+            self.settings_scroll.verticalScrollBar(),
+            c.mapTo(self.settings_scroll.widget(), QPoint(0, 0)).y() - 8,
+            self,
+        ))
 
     def _build_header(self) -> QWidget:
         header = QFrame()
@@ -228,6 +336,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
     def apply_theme(self) -> None:
         name = self._effective_theme()
+        previous_name = getattr(self, "_applied_theme", None)
+        snapshot = self.grab() if previous_name is not None and previous_name != name and self.isVisible() else None
+
         self._tokens = THEMES[name]
         app = QApplication.instance()
         app.setPalette(make_palette(self._tokens))
@@ -238,6 +349,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.theme_switch.setToolTip(
             "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
         )
+        self._applied_theme = name
+
+        if snapshot is not None:
+            animate_widget_snapshot(self, snapshot, 230)
 
     def set_theme_mode(self, mode: str) -> None:
         self._theme_mode = mode
@@ -455,6 +570,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.quit_app()
 
     def _focus_log_search(self) -> None:
+        self.content_stack.setCurrentWidget(self.tabs)
         self.tabs.setCurrentWidget(self.log_panel)
         self.log_panel.focus_search()
 
@@ -462,13 +578,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         geometry = self.qs.value("geometry")
         if geometry is not None:
             self.restoreGeometry(geometry)
-        splitter = self.qs.value("splitter")
-        if splitter is not None:
-            self.splitter.restoreState(splitter)
 
     def _persist_window_state(self) -> None:
         self.qs.setValue("geometry", self.saveGeometry())
-        self.qs.setValue("splitter", self.splitter.saveState())
+        self.qs.setValue("sidebar_expanded", self._sidebar_expanded)
         self._save_prefs()
 
     def quit_app(self) -> None:
