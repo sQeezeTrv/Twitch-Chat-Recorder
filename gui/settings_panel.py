@@ -171,11 +171,11 @@ def build_settings_panel(window) -> QWidget:
 
     # Внутренняя навигация объединяет записи и все настройки в одном разделе.
     menu = QFrame()
-    menu.setObjectName("SettingsNav")
-    menu.setFixedWidth(164)
+    menu.setObjectName("NavRail")
+    menu.setFixedWidth(176)
     menu_layout = QVBoxLayout(menu)
-    menu_layout.setContentsMargins(0, 0, 8, 0)
-    menu_layout.setSpacing(5)
+    menu_layout.setContentsMargins(6, 8, 6, 8)
+    menu_layout.setSpacing(6)
     window.settings_nav_buttons = {}
     nav_items = (
         ("recordings", "▤  Записи чата"),
@@ -186,7 +186,7 @@ def build_settings_panel(window) -> QWidget:
     )
     for key, label in nav_items:
         button = QToolButton()
-        button.setObjectName("SettingsNavButton")
+        button.setObjectName("NavButton")
         button.setText(label)
         button.setCheckable(True)
         button.setAutoExclusive(True)
