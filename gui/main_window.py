@@ -109,9 +109,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
                      self.tabs.setCurrentWidget(self.rec_panel), self._show_window())
         )
 
-        env_label = muted_label(f".env: {core.ENV_PATH}")
-        env_label.setWordWrap(False)
-        self.statusBar().addPermanentWidget(env_label)
 
     def _build_sidebar(self) -> QWidget:
         rail = QFrame()
