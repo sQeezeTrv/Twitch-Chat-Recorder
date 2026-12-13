@@ -1,6 +1,48 @@
 from ._common import *
 
 # ==========================================
+# ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ
+# ==========================================
+
+class ThemeSwitch(QCheckBox):
+    """Компактный нативный ON/OFF-переключатель с отрисовкой через QPainter."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def sizeHint(self) -> QSize:
+        return QSize(48 + self.fontMetrics().horizontalAdvance(self.text()) + 8, 26)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        track = QRectF(0, 3, 38, 20)
+        track_color = (
+            self.palette().color(QPalette.ColorRole.Highlight)
+            if self.isChecked()
+            else self.palette().color(QPalette.ColorRole.Mid)
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(track_color)
+        painter.drawRoundedRect(track, 10, 10)
+
+        thumb_x = 20 if self.isChecked() else 2
+        painter.setBrush(QColor("#ffffff"))
+        painter.drawEllipse(QRectF(thumb_x, 5, 16, 16))
+
+        painter.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        painter.drawText(
+            QRectF(48, 0, max(0, self.width() - 48), 26),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text(),
+        )
+        painter.end()
+
+
+# ==========================================
 # ТЕМЫ
 # ==========================================
 
@@ -69,7 +111,6 @@ QPushButton[kind="primary"]:disabled, QPushButton[kind="danger"]:disabled {
     background: $surface_alt; color: $muted; border-color: $border;
 }
 QPushButton[dirty="true"] { border-color: $accent; color: $accent; font-weight: 600; }
-QToolButton#ThemeButton { font-size: 12pt; padding: 3px 8px; }
 
 QLabel[pill="true"] { border-radius: 11px; padding: 3px 10px; font-weight: 600; }
 QLabel[state="running"] { background: $success_soft; color: $success; }
