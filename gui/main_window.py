@@ -6,6 +6,7 @@ from .helpers import open_path, reveal_in_explorer, muted_label
 from .log_panel import LogPanel
 from .recordings_panel import RecordingsPanel
 from .settings_panel import build_settings_panel
+from .dashboard import Dashboard
 from .controllers.bot_controller import BotControlMixin
 from .controllers.tray_controller import TrayMixin
 
@@ -59,7 +60,16 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._status_timer = QTimer(self, interval=300)
         self._status_timer.timeout.connect(self._poll_status)
         self._status_timer.start()
+        self._dashboard_timer = QTimer(self, interval=1000)
+        self._dashboard_timer.timeout.connect(self._refresh_dashboard)
+        self._dashboard_timer.start()
+        self._viewer_timer = QTimer(self, interval=60000)
+        self._viewer_timer.timeout.connect(self._request_viewer_count)
+        self._viewer_pending = False
+        self._viewer_info = None
+        self._viewer_error = ""
         self._poll_status()
+        self._request_viewer_count()
 
         hints = QGuiApplication.styleHints()
         if hasattr(hints, "colorSchemeChanged"):
@@ -94,9 +104,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
         self.settings_panel = self._build_settings_panel()
         self.content_stack = AnimatedStack()
+        self.dashboard = Dashboard(self)
+        self.content_stack.addWidget(self.dashboard)
         self.content_stack.addWidget(self.tabs)
         self.content_stack.addWidget(self.settings_panel)
-        self.content_stack.setCurrentWidget(self.tabs)
+        self.content_stack.setCurrentWidget(self.dashboard)
 
         self.sidebar = self._build_sidebar()
         body_layout.addWidget(self.sidebar)
@@ -109,126 +121,104 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
                      self.tabs.setCurrentWidget(self.rec_panel), self._show_window())
         )
 
-
     def _build_sidebar(self) -> QWidget:
         rail = QFrame()
         rail.setObjectName("NavRail")
-        self._sidebar_expanded = bool(self.qs.value("sidebar_expanded", False, type=bool))
         rail.setMinimumWidth(58)
-        rail.setMaximumWidth(176 if self._sidebar_expanded else 58)
+        rail.setMaximumWidth(58)
+        rail.installEventFilter(self)
         layout = QVBoxLayout(rail)
         layout.setContentsMargins(6, 8, 6, 8)
-        layout.setSpacing(7)
-
+        layout.setSpacing(6)
         self._nav_items = []
 
-        def nav_button(glyph: str, label: str, tooltip: str, menu: QMenu | None = None):
+        def nav_button(glyph: str, label: str, tooltip: str, callback):
             button = QToolButton()
             button.setObjectName("NavButton")
-            button.setText(f"{glyph}  {label}" if self._sidebar_expanded else glyph)
+            button.setText(f"{glyph}  {label}")
             button.setToolTip(tooltip)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
             button.setMinimumHeight(42)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            if menu is not None:
-                button.setMenu(menu)
-                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            button.installEventFilter(self)
+            button.clicked.connect(callback)
             layout.addWidget(button)
             self._nav_items.append((button, glyph, label))
             return button
 
-        self.home_btn = nav_button("⌂", "Главная", "Лог и записи")
-        self.home_btn.clicked.connect(lambda: self.content_stack.setCurrentWidget(self.tabs))
-
-        def section_menu(key: str, title: str) -> QMenu:
-            menu = QMenu(title, self)
-            menu.aboutToShow.connect(lambda m=menu: self._animate_menu(m))
-            open_action = menu.addAction(f"Открыть: {title}")
-            open_action.triggered.connect(lambda checked=False, k=key: self.show_settings_section(k))
-            return menu
-
-        app_menu = section_menu("app", "Приложение Twitch")
-        app_menu.addSeparator()
-        app_menu.addAction("Twitch Developer Console", lambda: QDesktopServices.openUrl(
-            QUrl("https://dev.twitch.tv/console/apps")
-        ))
-        nav_button("T", "Приложение", "Настройки приложения Twitch", app_menu)
-
-        accounts_menu = section_menu("accounts", "Аккаунты")
-        accounts_menu.addSeparator()
-        accounts_menu.addAction("Проверить ники", lambda: (self.show_settings_section("accounts"), self._on_lookup()))
-        nav_button("@", "Аккаунты", "Настройки аккаунтов и поиск ID", accounts_menu)
-
-        recording_menu = section_menu("recording", "Запись чата")
-        recording_menu.addSeparator()
-        recording_menu.addAction("Открыть папку записей", self.rec_panel.open_folder)
-        nav_button("●", "Запись", "Параметры записи чата", recording_menu)
-
-        auth_menu = section_menu("auth", "Авторизация")
-        auth_menu.addSeparator()
-        auth_menu.addAction("Войти как бот", lambda: self._open_auth(core.BOT_SCOPES))
-        auth_menu.addAction("Войти как владелец", lambda: self._open_auth(core.OWNER_SCOPES))
-        nav_button("↗", "Авторизация", "OAuth авторизация Twitch", auth_menu)
-
+        self.home_btn = nav_button("⌂", "Главная", "Обзор состояния приложения", self.show_dashboard)
+        self.log_btn = nav_button("≡", "Лог", "Открыть журнал событий", self.show_log)
+        self.records_btn = nav_button("▤", "Записи", "Открыть записи чата", self.show_recordings)
+        layout.addSpacing(8)
+        nav_button("T", "Приложение", "Настройки приложения Twitch",
+                   lambda: self.show_settings_section("app"))
+        nav_button("@", "Аккаунты", "Настройки аккаунтов и поиск ID",
+                   lambda: self.show_settings_section("accounts"))
+        nav_button("●", "Запись", "Параметры записи чата",
+                   lambda: self.show_settings_section("recording"))
+        nav_button("↗", "Авторизация", "OAuth авторизация Twitch",
+                   lambda: self.show_settings_section("auth"))
         layout.addStretch(1)
-        self.sidebar_toggle = QToolButton()
-        self.sidebar_toggle.setObjectName("NavButton")
-        self.sidebar_toggle.setMinimumHeight(38)
-        self.sidebar_toggle.setToolTip("Развернуть или свернуть панель")
-        self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
-        layout.addWidget(self.sidebar_toggle)
+        self._sidebar_expanded = False
+        self._sidebar_animation = None
+        self._sidebar_collapse_timer = QTimer(self, singleShot=True, interval=220)
+        self._sidebar_collapse_timer.timeout.connect(self._collapse_sidebar_if_outside)
         self._update_sidebar_labels()
         return rail
 
-    def _animate_menu(self, menu: QMenu) -> None:
-        previous = getattr(menu, "_fade_animation", None)
-        if previous is not None:
-            previous.stop()
-            previous.deleteLater()
-        effect = QGraphicsOpacityEffect(menu)
-        effect.setOpacity(0.0)
-        menu.setGraphicsEffect(effect)
-        animation = QPropertyAnimation(effect, b"opacity", menu)
-        animation.setDuration(135)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        menu._fade_animation = animation
-        def cleanup():
-            if getattr(menu, "_fade_animation", None) is animation:
-                menu._fade_animation = None
-            animation.deleteLater()
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.sidebar or any(watched is item[0] for item in self._nav_items):
+            if event.type() == QEvent.Type.Enter:
+                self._sidebar_collapse_timer.stop()
+                self._set_sidebar_expanded(True)
+            elif event.type() == QEvent.Type.Leave:
+                self._sidebar_collapse_timer.start()
+        return super().eventFilter(watched, event)
 
-        animation.finished.connect(cleanup)
-        animation.start()
+    def _collapse_sidebar_if_outside(self) -> None:
+        point = self.sidebar.mapFromGlobal(QCursor.pos())
+        if not self.sidebar.rect().contains(point):
+            self._set_sidebar_expanded(False)
 
     def _update_sidebar_labels(self) -> None:
         for button, glyph, label in self._nav_items:
             button.setText(f"{glyph}  {label}" if self._sidebar_expanded else glyph)
-        self.sidebar_toggle.setText("‹  Свернуть" if self._sidebar_expanded else "›")
 
-    def _toggle_sidebar(self) -> None:
-        self._sidebar_expanded = not self._sidebar_expanded
-        self.qs.setValue("sidebar_expanded", self._sidebar_expanded)
+    def _set_sidebar_expanded(self, expanded: bool) -> None:
+        if self._sidebar_expanded == expanded:
+            return
+        self._sidebar_expanded = expanded
         self._update_sidebar_labels()
-        animation = getattr(self, "_sidebar_animation", None)
+        animation = self._sidebar_animation
         if animation is not None:
             animation.stop()
             animation.deleteLater()
         animation = QPropertyAnimation(self.sidebar, b"maximumWidth", self)
-        animation.setDuration(180)
+        animation.setDuration(190)
         animation.setStartValue(self.sidebar.maximumWidth())
-        animation.setEndValue(176 if self._sidebar_expanded else 58)
+        animation.setEndValue(184 if expanded else 58)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._sidebar_animation = animation
         def cleanup():
-            if getattr(self, "_sidebar_animation", None) is animation:
+            if self._sidebar_animation is animation:
                 self._sidebar_animation = None
             animation.deleteLater()
-
         animation.finished.connect(cleanup)
         animation.start()
+
+    def show_dashboard(self) -> None:
+        self.content_stack.setCurrentWidget(self.dashboard)
+        self._refresh_dashboard()
+
+    def show_log(self) -> None:
+        self.content_stack.setCurrentWidget(self.tabs)
+        self.tabs.setCurrentWidget(self.log_panel)
+
+    def show_recordings(self) -> None:
+        self.content_stack.setCurrentWidget(self.tabs)
+        self.tabs.setCurrentWidget(self.rec_panel)
+        self.rec_panel.refresh()
 
     def show_settings_section(self, key: str) -> None:
         page = self.settings_pages.get(key)
@@ -236,6 +226,66 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             return
         self.content_stack.setCurrentWidget(self.settings_panel)
         self.settings_stack.setCurrentWidget(page)
+
+    def _refresh_dashboard(self) -> None:
+        if not hasattr(self, "dashboard"):
+            return
+        settings = core.Settings.from_values(self._form_values())
+        missing = settings.missing()
+        state = self.runner.state
+        uptime = "—"
+        if state == "running" and self._started_at is not None:
+            seconds = max(0, int(time.monotonic() - self._started_at))
+            hours, rem = divmod(seconds, 3600)
+            uptime = f"{hours:02d}:{rem // 60:02d}:{rem % 60:02d}"
+        self.dashboard.update_data(
+            state=state, uptime=uptime, recording_count=self._last_rec,
+            files_count=len(self.rec_panel._all_files), setup_ready=not missing,
+            account=settings.owner_login or settings.owner_id or "Не указан",
+            viewer_text=self._viewer_display_text(),
+            recent=list(self.log_panel._entries)[-5:],
+        )
+
+    def _viewer_display_text(self) -> str:
+        settings = core.Settings.from_values(self._form_values())
+        if not settings.client_id or not settings.client_secret:
+            return "Настрой Client ID и Secret"
+        if not settings.owner_id.isdigit():
+            return "Укажи числовой ID канала"
+        if self._viewer_info is not None:
+            return f'{self._viewer_info["viewer_count"]:,}'.replace(",", " ")
+        if self._viewer_error:
+            return "Нет данных"
+        return "Загрузка…" if self._viewer_pending else "Ожидание…"
+
+    def _request_viewer_count(self) -> None:
+        if self._viewer_pending:
+            return
+        settings = core.Settings.from_values(self._form_values())
+        if not settings.client_id or not settings.client_secret or not settings.owner_id.isdigit():
+            self._viewer_info = None
+            self._viewer_error = ""
+            self._refresh_dashboard()
+            return
+        self._viewer_pending = True
+        self._viewer_error = ""
+        self._refresh_dashboard()
+        run_in_thread(
+            fetch_stream_info, settings.client_id, settings.client_secret, settings.owner_id,
+            on_done=self._viewer_count_done, on_fail=self._viewer_count_failed,
+        )
+
+    def _viewer_count_done(self, info) -> None:
+        self._viewer_pending = False
+        self._viewer_info = info
+        self._viewer_error = ""
+        self._refresh_dashboard()
+
+    def _viewer_count_failed(self, error: str) -> None:
+        self._viewer_pending = False
+        self._viewer_info = None
+        self._viewer_error = error
+        self._refresh_dashboard()
 
     def _build_header(self) -> QWidget:
         header = QFrame()
@@ -366,6 +416,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         app.setStyleSheet(QSS.substitute(self._tokens, **arrow_images(self._tokens["muted"])))
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
+        self.dashboard.set_tokens(self._tokens)
         self.theme_switch.setCheckedAnimated(name == "dark")
         self.theme_switch.setToolTip(
             "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
