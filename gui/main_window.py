@@ -1,7 +1,7 @@
 from ._common import *
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .animations import AnimatedStack, animate_widget_snapshot
-from .workers import run_in_thread, lookup_logins
+from .workers import run_in_thread, lookup_logins, fetch_stream_info
 from .helpers import open_path, reveal_in_explorer, muted_label
 from .log_panel import LogPanel
 from .recordings_panel import RecordingsPanel
@@ -68,6 +68,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._viewer_pending = False
         self._viewer_info = None
         self._viewer_error = ""
+        self._viewer_checked = False
+        self._viewer_timer.start()
         self._poll_status()
         self._request_viewer_count()
 
@@ -250,10 +252,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         settings = core.Settings.from_values(self._form_values())
         if not settings.client_id or not settings.client_secret:
             return "Настрой Client ID и Secret"
-        if not settings.owner_id.isdigit():
-            return "Укажи числовой ID канала"
+        if not settings.owner_id:
+            return "Укажи ID или логин канала"
         if self._viewer_info is not None:
             return f'{self._viewer_info["viewer_count"]:,}'.replace(",", " ")
+        if self._viewer_checked:
+            return "Не в эфире"
         if self._viewer_error:
             return "Нет данных"
         return "Загрузка…" if self._viewer_pending else "Ожидание…"
@@ -279,12 +283,14 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._viewer_pending = False
         self._viewer_info = info
         self._viewer_error = ""
+        self._viewer_checked = True
         self._refresh_dashboard()
 
     def _viewer_count_failed(self, error: str) -> None:
         self._viewer_pending = False
         self._viewer_info = None
         self._viewer_error = error
+        self._viewer_checked = False
         self._refresh_dashboard()
 
     def _build_header(self) -> QWidget:
