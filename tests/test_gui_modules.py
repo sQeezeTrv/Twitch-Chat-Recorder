@@ -99,7 +99,7 @@ class GuiStructureTests(unittest.TestCase):
         dashboard.update_data(
             state="running", uptime="00:01:02", recording_count=1,
             files_count=3, setup_ready=True, account="channel",
-            viewer_text="42", recent=[(20, "test event")],
+            auth_text="Бот и владелец подключены", viewer_text="42", recent=[(20, "test event")],
         )
         self.assertEqual(dashboard.cards["viewers"].text(), "42")
         self.assertEqual(dashboard.cards["files"].text(), "3")
