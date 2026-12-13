@@ -129,8 +129,8 @@ pip install -r requirements.txt
 | Окно | `python gui.py` |
 | Окно, скрыто в трее | `python gui.py --minimized` |
 | Окно + сразу запустить бота | `python gui.py --start` |
-| Без окна, с автоперезапуском | `python gui.py --headless` или `python service.py` |
-| Без окна, голое ядро (без автоперезапуска) | `python core.py` |
+| Без окна, с автоперезапуском | `python service.py` |
+| Без окна, ядро без автоперезапуска | `python core.py` или `python -m core` |
 
 Ключи комбинируются. `--minimized` используется автозапуском с системой.
 
@@ -160,8 +160,8 @@ pip install -r requirements.txt
 ```mermaid
 flowchart LR
     subgraph GUIProc["Процесс окна"]
-        GUI["gui.py<br/>PySide6 + трей"] --> Svc["service.py<br/>BotService"]
-        Svc --> Runner["runner.py<br/>BotRunner"]
+        GUI["gui.py<br/>PySide6 + трей"] --> Svc["core/service.py<br/>BotService"]
+        Svc --> Runner["core/runner.py<br/>BotRunner"]
         LQ[("log_queue")] --> GUI
     end
     subgraph BotProc["Процесс бота (spawn)"]
