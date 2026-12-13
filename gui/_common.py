@@ -43,7 +43,7 @@ except ImportError:
 
 try:
     from PySide6.QtCore import (
-        QEvent, QObject, QPointF, QRectF, QRunnable, QSize, QSettings, QThreadPool, QTimer, QUrl,
+        QEvent, QObject, QPointF, QRectF, QRunnable, QSize, QSettings, QThreadPool, QTimer, QUrl, QPropertyAnimation, QEasingCurve, QVariantAnimation,
         QFileSystemWatcher, Qt, Signal,
     )
     from PySide6.QtGui import (
@@ -55,7 +55,7 @@ try:
         QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame,
         QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QMainWindow, QMenu, QMessageBox,
         QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QSystemTrayIcon, QTabWidget,
-        QTextBrowser, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+        QTextBrowser, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QGraphicsOpacityEffect,
     )
 except ImportError:
     sys.exit("Не найден PySide6. Установите: pip install PySide6")
