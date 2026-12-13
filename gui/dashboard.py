@@ -1,6 +1,7 @@
 """Главная панель: компактный обзор реального состояния Twitch Chat Recorder."""
 from ._common import *
 from .helpers import make_card, muted_label
+from PySide6.QtWidgets import QGridLayout
 
 
 class Dashboard(QWidget):
@@ -48,7 +49,7 @@ class Dashboard(QWidget):
         actions = QHBoxLayout()
         self.start_button = QPushButton("▶  Запустить бота")
         self.start_button.setProperty("kind", "primary")
-        self.start_button.clicked.connect(self.window._on_start)
+        self.start_button.clicked.connect(lambda: self.window._on_start())
         self.stop_button = QPushButton("■  Остановить")
         self.stop_button.setProperty("kind", "danger")
         self.stop_button.clicked.connect(self.window._on_stop)
