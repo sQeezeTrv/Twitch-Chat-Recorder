@@ -77,6 +77,25 @@ class Dashboard(QWidget):
     def set_tokens(self, tokens: dict) -> None:
         self._tokens = tokens
 
+    @staticmethod
+    def _compact_event(message: str) -> str:
+        """Keep only the event headline; detailed diagnostics stay in the log."""
+        message = str(message).strip()
+        message = TIME_PREFIX_RE.sub("", message, count=1)
+        message = message.splitlines()[0].strip() if message else ""
+        known = (
+            (r"^Файл \.env не найден", "Файл .env не найден"),
+            (r"^Подключение к Twitch успешно установлено", "Подключение к Twitch установлено"),
+            (r"^Настройки сохранены", "Настройки сохранены"),
+            (r"^Запись начата:", "Запись чата запущена"),
+            (r"^Запись остановлена", "Запись чата остановлена"),
+        )
+        for pattern, headline in known:
+            if re.search(pattern, message, re.IGNORECASE):
+                return headline
+        message = re.split(r"(?<=[.!?])\\s+", message, maxsplit=1)[0].strip()
+        return message.rstrip(" .")[:84].rstrip()
+
     def update_data(self, *, state: str, uptime: str, recording_count: int,
                     files_count: int, setup_ready: bool, account: str,
                     auth_text: str, viewer_text: str, recent: list) -> None:
@@ -93,6 +112,7 @@ class Dashboard(QWidget):
         self.stop_button.setEnabled(state == "running")
         recent_lines = []
         for _level, message in reversed(recent):
-            message = str(message).strip()
-            recent_lines.append(message if len(message) <= 92 else message[:89].rstrip() + "…")
+            headline = self._compact_event(message)
+            if headline:
+                recent_lines.append(headline)
         self.recent.setText("\n".join(recent_lines) if recent_lines else "Пока нет сообщений")
