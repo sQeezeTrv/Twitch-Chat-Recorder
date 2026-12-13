@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from urllib.parse import quote
 
-from config import Settings
+from .config import Settings
 
 LOGGER = logging.getLogger("ChatRecorder")
 

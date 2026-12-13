@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 
-from paths import CONTROL_DIR
+from .paths import CONTROL_DIR
 
 CONTROL_POLL_SEC = 0.5
 CONTROL_COMMANDS = ("start", "stop")

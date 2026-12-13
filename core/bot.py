@@ -8,8 +8,8 @@ import time
 from twitchio import eventsub
 from twitchio.ext import commands
 
-from config import Settings
-from rec import RecorderCommands
+from .config import Settings
+from .rec import RecorderCommands
 
 LOGGER = logging.getLogger("ChatRecorder")
 

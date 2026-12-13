@@ -7,8 +7,8 @@ import os
 
 from twitchio import eventsub
 
-from config import Settings
-from paths import DB_PATH
+from .config import Settings
+from .paths import DB_PATH
 
 LOGGER = logging.getLogger("ChatRecorder")
 

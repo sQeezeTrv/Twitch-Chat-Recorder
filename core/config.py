@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from paths import BASE_DIR, ENV_PATH
+from .paths import BASE_DIR, ENV_PATH
 
 try:
     from dotenv import dotenv_values
