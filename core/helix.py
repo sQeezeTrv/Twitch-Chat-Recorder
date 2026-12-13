@@ -149,9 +149,10 @@ class HelixClient:
     async def stream_info(self, user_id: str) -> dict | None:
         """Возвращает краткую информацию об эфире канала или None, если он не в эфире."""
         uid = str(user_id).strip()
-        if not uid.isdigit():
-            raise HelixError("некорректный ID канала")
-        payload = await self._get("/streams", [("user_id", uid)])
+        if not uid:
+            raise HelixError("не указан ID или логин канала")
+        parameter = "user_id" if uid.isdigit() else "user_login"
+        payload = await self._get("/streams", [(parameter, uid.lower())])
         streams = payload.get("data") or []
         if not streams:
             return None
