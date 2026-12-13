@@ -179,6 +179,15 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 QScrollArea { background: transparent; border: none; }
 QSplitter::handle { background: transparent; }
+#NavRail { background: $surface; border: 1px solid $border; border-radius: 10px; }
+QToolButton#NavButton {
+    background: transparent; border: 1px solid transparent; border-radius: 8px;
+    padding: 9px 10px; text-align: left; font-weight: 500;
+}
+QToolButton#NavButton:hover { background: $surface_alt; border-color: $border; }
+QToolButton#NavButton:pressed { background: $accent_soft; }
+QToolButton#NavButton::menu-indicator { image: none; width: 0; }
+
 QMenuBar { background: $surface; }
 QMenuBar::item { padding: 4px 10px; background: transparent; }
 QMenuBar::item:selected { background: $surface_alt; border-radius: 4px; }
