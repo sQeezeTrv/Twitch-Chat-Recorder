@@ -266,12 +266,14 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         if self._viewer_pending:
             return
         settings = core.Settings.from_values(self._form_values())
-        if not settings.client_id or not settings.client_secret or not settings.owner_id.isdigit():
+        if not settings.client_id or not settings.client_secret or not settings.owner_id:
             self._viewer_info = None
             self._viewer_error = ""
             self._refresh_dashboard()
             return
         self._viewer_pending = True
+        self._viewer_checked = False
+        self._viewer_info = None
         self._viewer_error = ""
         self._refresh_dashboard()
         run_in_thread(
