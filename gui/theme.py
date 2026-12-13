@@ -5,31 +5,57 @@ from ._common import *
 # ==========================================
 
 class ThemeSwitch(QCheckBox):
-    """Компактный нативный ON/OFF-переключатель с отрисовкой через QPainter."""
+    """Компактный переключатель с плавным движением бегунка и сменой цвета."""
 
     def __init__(self, text: str = "", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._progress = 1.0 if self.isChecked() else 0.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(165)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._set_progress)
+        self.toggled.connect(self._animate_to_state)
 
     def sizeHint(self) -> QSize:
         return QSize(48 + self.fontMetrics().horizontalAdvance(self.text()) + 8, 26)
+
+    def _set_progress(self, value) -> None:
+        self._progress = float(value)
+        self.update()
+
+    def _animate_to_state(self, checked: bool) -> None:
+        self._animation.stop()
+        self._animation.setStartValue(self._progress)
+        self._animation.setEndValue(1.0 if checked else 0.0)
+        self._animation.start()
+
+    def setCheckedAnimated(self, checked: bool) -> None:
+        """Меняет состояние без сигнала toggled, но с визуальной анимацией."""
+        self.blockSignals(True)
+        super().setChecked(checked)
+        self.blockSignals(False)
+        self._animate_to_state(checked)
+
+    @staticmethod
+    def _mix_color(first: QColor, second: QColor, amount: float) -> QColor:
+        a = first.getRgbF()
+        b = second.getRgbF()
+        return QColor.fromRgbF(*(a[i] + (b[i] - a[i]) * amount for i in range(4)))
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         track = QRectF(0, 3, 38, 20)
-        track_color = (
-            self.palette().color(QPalette.ColorRole.Highlight)
-            if self.isChecked()
-            else self.palette().color(QPalette.ColorRole.Mid)
-        )
+        off_color = self.palette().color(QPalette.ColorRole.Mid)
+        on_color = self.palette().color(QPalette.ColorRole.Highlight)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(track_color)
+        painter.setBrush(self._mix_color(off_color, on_color, self._progress))
         painter.drawRoundedRect(track, 10, 10)
 
-        thumb_x = 20 if self.isChecked() else 2
+        thumb_x = 2.0 + 18.0 * self._progress
         painter.setBrush(QColor("#ffffff"))
         painter.drawEllipse(QRectF(thumb_x, 5, 16, 16))
 
