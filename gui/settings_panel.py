@@ -124,22 +124,36 @@ def build_settings_panel(window) -> QWidget:
     settings_stack = AnimatedStack()
     window.settings_stack = settings_stack
 
+    # Записи чата входят в то же меню, но сохраняют собственный интерфейс.
+    records_content = QWidget()
+    records_layout = QVBoxLayout(records_content)
+    records_layout.setContentsMargins(8, 8, 8, 8)
+    records_layout.setSpacing(10)
+    records_title = QLabel("Записи чата")
+    records_title.setObjectName("SettingsPageTitle")
+    records_layout.addWidget(records_title)
+    records_layout.addWidget(muted_label("Просмотр, поиск и управление локальными записями."))
+    records_layout.addWidget(window.rec_panel, 1)
+    settings_stack.addWidget(records_content)
+    window.settings_pages["recordings"] = records_content
+
+    page_titles = {
+        "app": "Приложение Twitch", "accounts": "Аккаунты",
+        "recording": "Запись чата", "auth": "Авторизация",
+    }
+    descriptions = {
+        "app": "Данные приложения из Twitch Developer Console.",
+        "accounts": "Укажи аккаунт бота и канал, сообщения которого нужно записывать.",
+        "recording": "Папка, параметры опроса эфира и автоматическая запись.",
+        "auth": "Подключение бота и владельца канала через Twitch OAuth.",
+    }
     for key, card in window.settings_cards.items():
         page_content = QWidget()
         page_layout = QVBoxLayout(page_content)
         page_layout.setContentsMargins(8, 8, 8, 8)
         page_layout.setSpacing(10)
-        page_title = QLabel({
-            "app": "Приложение Twitch", "accounts": "Аккаунты",
-            "recording": "Запись чата", "auth": "Авторизация",
-        }[key])
+        page_title = QLabel(page_titles[key])
         page_title.setObjectName("SettingsPageTitle")
-        descriptions = {
-            "app": "Данные приложения из Twitch Developer Console.",
-            "accounts": "Укажи аккаунт бота и канал, сообщения которого нужно записывать.",
-            "recording": "Папка, параметры опроса эфира и автоматическая запись.",
-            "auth": "Подключение бота и владельца канала через Twitch OAuth.",
-        }
         page_description = muted_label(descriptions[key])
         page_layout.addWidget(page_title)
         page_layout.addWidget(page_description)
@@ -154,6 +168,44 @@ def build_settings_panel(window) -> QWidget:
         page.setWidget(page_content)
         settings_stack.addWidget(page)
         window.settings_pages[key] = page
+
+    # Внутренняя навигация объединяет записи и все настройки в одном разделе.
+    menu = QFrame()
+    menu.setObjectName("SettingsNav")
+    menu.setFixedWidth(164)
+    menu_layout = QVBoxLayout(menu)
+    menu_layout.setContentsMargins(0, 0, 8, 0)
+    menu_layout.setSpacing(5)
+    window.settings_nav_buttons = {}
+    nav_items = (
+        ("recordings", "▤  Записи чата"),
+        ("app", "T  Приложение"),
+        ("accounts", "@  Аккаунты"),
+        ("recording", "●  Запись"),
+        ("auth", "↗  Авторизация"),
+    )
+    for key, label in nav_items:
+        button = QToolButton()
+        button.setObjectName("SettingsNavButton")
+        button.setText(label)
+        button.setCheckable(True)
+        button.setAutoExclusive(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setMinimumHeight(40)
+        button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        button.clicked.connect(
+            lambda checked=False, k=key: settings_stack.setCurrentWidget(window.settings_pages[k])
+        )
+        menu_layout.addWidget(button)
+        window.settings_nav_buttons[key] = button
+    menu_layout.addStretch(1)
+    window.settings_nav_buttons["recordings"].setChecked(True)
+
+    content = QHBoxLayout()
+    content.setContentsMargins(0, 0, 0, 0)
+    content.setSpacing(8)
+    content.addWidget(menu)
+    content.addWidget(settings_stack, 1)
 
     # --- кнопки действий (всегда видны внизу) ---
     self.save_btn = QPushButton("Сохранить")
@@ -176,6 +228,6 @@ def build_settings_panel(window) -> QWidget:
     lay = QVBoxLayout(panel)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(10)
-    lay.addWidget(settings_stack, 1)
+    lay.addLayout(content, 1)
     lay.addLayout(actions)
     return panel
