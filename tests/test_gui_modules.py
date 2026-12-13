@@ -89,6 +89,8 @@ class GuiStructureTests(unittest.TestCase):
         self.assertEqual(owner.settings_stack.count(), 4)
         self.assertEqual([owner.settings_stack.tabText(i) for i in range(4)],
                          ["Приложение", "Аккаунты", "Запись", "Авторизация"])
+        self.assertTrue(all(owner.settings_cards[key].maximumWidth() > 900
+                            for key in ("app", "accounts", "recording", "auth")))
         self.assertTrue(all(isinstance(owner.settings_pages[key], QScrollArea)
                             for key in ("app", "accounts", "recording", "auth")))
         panel.deleteLater()
@@ -108,7 +110,16 @@ class GuiStructureTests(unittest.TestCase):
         self.assertEqual(dashboard.cards["viewers"].text(), "42")
         self.assertEqual(dashboard.cards["files"].text(), "3")
         self.assertTrue(dashboard.recent.text().startswith("Описание события"))
-        self.assertTrue(dashboard.recent.text().endswith("…"))
+        self.assertLessEqual(len(dashboard.recent.text()), 84)
+        self.assertNotIn("…", dashboard.recent.text())
+        self.assertEqual(
+            Dashboard._compact_event("Файл .env не найден. Откройте настройки и нажмите «Сохранить»."),
+            "Файл .env не найден",
+        )
+        self.assertEqual(
+            Dashboard._compact_event("Подключение к Twitch успешно установлено. Дополнительные сведения."),
+            "Подключение к Twitch установлено",
+        )
         dashboard.deleteLater()
 
     def test_main_window_uses_control_mixins(self):
