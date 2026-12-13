@@ -146,6 +146,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
         def section_menu(key: str, title: str) -> QMenu:
             menu = QMenu(title, self)
+            menu.aboutToShow.connect(lambda m=menu: self._animate_menu(m))
             open_action = menu.addAction(f"Открыть: {title}")
             open_action.triggered.connect(lambda checked=False, k=key: self.show_settings_section(k))
             return menu
@@ -182,6 +183,23 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         layout.addWidget(self.sidebar_toggle)
         self._update_sidebar_labels()
         return rail
+
+    def _animate_menu(self, menu: QMenu) -> None:
+        previous = getattr(menu, "_fade_animation", None)
+        if previous is not None:
+            previous.stop()
+            previous.deleteLater()
+        effect = QGraphicsOpacityEffect(menu)
+        effect.setOpacity(0.0)
+        menu.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b"opacity", menu)
+        animation.setDuration(135)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        menu._fade_animation = animation
+        animation.finished.connect(lambda a=animation: a.deleteLater())
+        animation.start()
 
     def _update_sidebar_labels(self) -> None:
         for button, glyph, label in self._nav_items:
