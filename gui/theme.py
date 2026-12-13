@@ -13,7 +13,7 @@ class ThemeSwitch(QCheckBox):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._progress = 1.0 if self.isChecked() else 0.0
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(165)
+        self._animation.setDuration(330)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.valueChanged.connect(self._set_progress)
         self.toggled.connect(self._animate_to_state)
