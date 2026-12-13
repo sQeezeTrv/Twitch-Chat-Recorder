@@ -91,7 +91,7 @@ class GuiStructureTests(unittest.TestCase):
                          ["Приложение", "Аккаунты", "Запись", "Авторизация"])
         self.assertTrue(all(isinstance(owner.settings_pages[key], QScrollArea)
                             for key in ("app", "accounts", "recording", "auth")))
-                panel.deleteLater()
+        panel.deleteLater()
 
     def test_dashboard_constructs_and_updates(self):
         owner = SimpleNamespace(
