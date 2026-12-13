@@ -13,16 +13,16 @@ import time
 
 import asqlite
 
-from auth import report_auth_status
-from bot import Bot
-from config import STOP_GRACE_SEC, ConfigError, Settings
-from database import setup_database
-from helix import ensure_resolved_settings
-from setup import (
+from .auth import report_auth_status
+from .bot import Bot
+from .config import STOP_GRACE_SEC, ConfigError, Settings
+from .database import setup_database
+from .helix import ensure_resolved_settings
+from .setup import (
     QueueLogHandler, _gui_log, attach_log_handler, detach_log_handler,
     init_ipc, log_queue, make_file_handler,
 )
-from paths import DB_PATH
+from .paths import DB_PATH
 
 LOGGER = logging.getLogger("ChatRecorder")
 

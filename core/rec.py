@@ -13,10 +13,10 @@ from pathlib import Path
 import twitchio
 from twitchio.ext import commands
 
-from config import normalize_login
-from control import CONTROL_COMMANDS, CONTROL_DIR, CONTROL_POLL_SEC, _PROCESS_START_NS
-from helix import HelixClient
-from setup import _sync_rec_count
+from .config import normalize_login
+from .control import CONTROL_COMMANDS, CONTROL_DIR, CONTROL_POLL_SEC, _PROCESS_START_NS
+from .helix import HelixClient
+from .setup import _sync_rec_count
 
 LOGGER = logging.getLogger("ChatRecorder")
 

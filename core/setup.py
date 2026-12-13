@@ -6,7 +6,7 @@ import logging
 import queue
 from logging.handlers import RotatingFileHandler
 
-from config import Settings
+from .config import Settings
 
 LOGGER = logging.getLogger("ChatRecorder")
 

@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import aiohttp
 
-from config import (
+from .config import (
     ENV_PATH, Settings, load_env_values, normalize_login, save_env_values,
 )
 
