@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 
 from gui.chat_metadata import ChatMeta
 from gui.settings_panel import build_settings_panel
+from gui.dashboard import Dashboard
 from gui.main_window import MainWindow
 from gui.controllers.bot_controller import BotControlMixin
 from gui.controllers.tray_controller import TrayMixin
@@ -88,6 +89,21 @@ class GuiStructureTests(unittest.TestCase):
         self.assertIsInstance(owner.settings_stack, AnimatedStack)
         self.assertTrue(all(isinstance(page, QScrollArea) for page in owner.settings_pages.values()))
         panel.deleteLater()
+
+    def test_dashboard_constructs_and_updates(self):
+        owner = SimpleNamespace(
+            _on_start=lambda: None, _on_stop=lambda: None,
+            show_log=lambda: None, show_recordings=lambda: None,
+        )
+        dashboard = Dashboard(owner)
+        dashboard.update_data(
+            state="running", uptime="00:01:02", recording_count=1,
+            files_count=3, setup_ready=True, account="channel",
+            viewer_text="42", recent=[(20, "test event")],
+        )
+        self.assertEqual(dashboard.cards["viewers"].text(), "42")
+        self.assertEqual(dashboard.cards["files"].text(), "3")
+        dashboard.deleteLater()
 
     def test_main_window_uses_control_mixins(self):
         self.assertTrue(issubclass(MainWindow, BotControlMixin))
