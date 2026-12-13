@@ -116,14 +116,22 @@ def build_settings_panel(window) -> QWidget:
     inner_lay = QVBoxLayout(inner)
     inner_lay.setContentsMargins(0, 0, 6, 0)
     inner_lay.setSpacing(12)
+    window.settings_cards = {
+        "app": app_card,
+        "accounts": acc_card,
+        "recording": rec_card,
+        "auth": auth_card,
+    }
     for card in (app_card, acc_card, rec_card, auth_card):
         inner_lay.addWidget(card)
     inner_lay.addStretch(1)
 
     scroll = QScrollArea()
+    scroll.setObjectName("SettingsScroll")
     scroll.setWidgetResizable(True)
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     scroll.setWidget(inner)
+    window.settings_scroll = scroll
 
     # --- кнопки действий (всегда видны внизу) ---
     self.save_btn = QPushButton("Сохранить")
