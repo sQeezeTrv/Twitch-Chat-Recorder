@@ -5,6 +5,7 @@ callbacks and widget attributes intact while isolating the layout code.
 """
 from ._common import *
 from .helpers import make_card, make_form, muted_label
+from PySide6.QtWidgets import QGridLayout
 
 
 def build_settings_panel(window) -> QWidget:
@@ -138,19 +139,76 @@ def build_settings_panel(window) -> QWidget:
         "app": "Приложение", "accounts": "Аккаунты",
         "recording": "Запись", "auth": "Авторизация",
     }
+    info_content = {
+        "app": (
+            "О приложении Twitch",
+            "Client ID и Client Secret берутся в Twitch Developer Console. "
+            "OAuth-адрес должен совпадать с локальным адресом сервера приложения.",
+            "Адрес перенаправления",
+            "В Twitch Developer Console укажи OAuth-адрес с окончанием /callback."
+        ),
+        "accounts": (
+            "Участники записи",
+            "Бот используется для подключения и выполнения команд. Владелец — канал, "
+            "сообщения которого сохраняются. Можно указать логины: приложение найдёт ID.",
+            "Проверка аккаунтов",
+            "Кнопка проверки ников обращается к Twitch API. Найденные ID можно автоматически сохранять в .env."
+        ),
+        "recording": (
+            "Хранение записей",
+            "Файлы чата сохраняются локально. Папку можно изменить в любой момент; "
+            "новые записи будут создаваться в выбранном каталоге.",
+            "Текущая папка",
+            "Путь обновляется при изменении поля и после выбора каталога."
+        ),
+        "auth": (
+            "Безопасность подключения",
+            "Авторизация выполняется через локальный OAuth-сервер приложения. "
+            "Токены хранятся локально и используются отдельно для бота и владельца.",
+            "Необходимые разрешения",
+            "Набор разрешений зависит от роли аккаунта и включённых функций приложения."
+        ),
+    }
+
     for key, card in window.settings_cards.items():
         page_content = QWidget()
         page_layout = QVBoxLayout(page_content)
-        page_layout.setContentsMargins(8, 8, 8, 8)
+        page_layout.setContentsMargins(10, 10, 10, 10)
         page_layout.setSpacing(10)
         page_title = QLabel(page_titles[key])
         page_title.setObjectName("SettingsPageTitle")
         page_description = muted_label(descriptions[key])
         page_layout.addWidget(page_title)
         page_layout.addWidget(page_description)
-        card.setMaximumWidth(900)
-        page_layout.addWidget(card, 0, Qt.AlignmentFlag.AlignLeft)
-        page_layout.addStretch(1)
+
+        info_title, info_text, detail_title, detail_text = info_content[key]
+        info_card, info_layout = make_card(info_title)
+        info_layout.addWidget(muted_label(info_text))
+        info_layout.addSpacing(4)
+        detail_heading = QLabel(detail_title)
+        detail_heading.setObjectName("CardTitle")
+        info_layout.addWidget(detail_heading)
+        detail_label = muted_label(detail_text)
+        info_layout.addWidget(detail_label)
+
+        if key == "recording":
+            path_value = muted_label(rec_dir.text() or "Папка не выбрана")
+            path_value.setObjectName("SettingsPathPreview")
+            path_value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            rec_dir.textChanged.connect(
+                lambda value, label=path_value: label.setText(value or "Папка не выбрана")
+            )
+            info_layout.addWidget(path_value)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        grid.addWidget(card, 0, 0)
+        grid.addWidget(info_card, 0, 1)
+        grid.setColumnStretch(0, 3)
+        grid.setColumnStretch(1, 2)
+        grid.setRowStretch(1, 1)
+        page_layout.addLayout(grid, 1)
 
         page = QScrollArea()
         page.setObjectName("SettingsPage")
