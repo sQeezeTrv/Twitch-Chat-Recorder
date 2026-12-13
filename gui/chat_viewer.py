@@ -2,8 +2,8 @@ from ._common import *
 from .theme import THEMES, make_app_icon
 from .helpers import ElidedLabel
 from .badges import *
-
 from .chat_metadata import ChatMeta
+from .external_editors import open_with_dialog
 
 
 class ChatView(QTextBrowser):
@@ -18,9 +18,6 @@ class ChatView(QTextBrowser):
             if img is not None:
                 return img
         return super().loadResource(rtype, url)
-
-
-from .external_editors import open_with_dialog
 
 
 class ChatReader(QWidget):

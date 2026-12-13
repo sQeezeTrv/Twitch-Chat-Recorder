@@ -20,7 +20,7 @@ class ExternalEditorTests(unittest.TestCase):
     def test_desktop_entry_reads_application_section(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "editor.desktop"
-            path.write_text("[Desktop Entry]\\nType=Application\\nName=Example Editor\\nExec=example %f\\n",
+            path.write_text("[Desktop Entry]\nType=Application\nName=Example Editor\nExec=example %f\n",
                             encoding="utf-8")
             data = _desktop_entry(path)
         self.assertEqual(data["Name"], "Example Editor")
