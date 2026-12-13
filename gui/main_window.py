@@ -1,4 +1,5 @@
 from ._common import *
+import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .animations import AnimatedStack, animate_widget_snapshot
 from .workers import run_in_thread, lookup_logins, fetch_stream_info
@@ -244,9 +245,32 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             state=state, uptime=uptime, recording_count=self._last_rec,
             files_count=len(self.rec_panel._all_files), setup_ready=not missing,
             account=settings.owner_login or settings.owner_id or "Не указан",
+            auth_text=self._auth_status_text(settings),
             viewer_text=self._viewer_display_text(),
             recent=list(self.log_panel._entries)[-5:],
         )
+
+    def _auth_status_text(self, settings) -> str:
+        if not settings.bot_id.isdigit() or not settings.owner_id.isdigit():
+            return "Укажи ID бота и канала"
+        if not core.DB_PATH.exists():
+            return "Токены ещё не сохранены"
+        try:
+            uri = core.DB_PATH.as_uri() + "?mode=ro"
+            with sqlite3.connect(uri, uri=True, timeout=0.2) as connection:
+                rows = connection.execute("SELECT user_id FROM tokens").fetchall()
+            token_ids = {str(row[0]) for row in rows}
+        except (sqlite3.Error, OSError):
+            return "База токенов недоступна"
+        bot_ok = settings.bot_id in token_ids
+        owner_ok = settings.owner_id in token_ids
+        if bot_ok and owner_ok:
+            return "Бот и владелец подключены"
+        if bot_ok:
+            return "Бот подключён · владелец не авторизован"
+        if owner_ok:
+            return "Владелец подключён · бот не авторизован"
+        return "Токены не найдены"
 
     def _viewer_display_text(self) -> str:
         settings = core.Settings.from_values(self._form_values())
