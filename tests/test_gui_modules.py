@@ -58,7 +58,7 @@ class ExternalEditorTests(unittest.TestCase):
 
 class _SettingsOwner:
     def __init__(self):
-        self.rec_panel = SimpleNamespace(set_dir=lambda *_: None)
+        self.rec_panel = QWidget()
 
     def _on_field_changed(self, *_): pass
     def _set_invalid(self, *_): pass
