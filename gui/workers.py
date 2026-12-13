@@ -44,3 +44,7 @@ def lookup_logins(client_id: str, client_secret: str, logins: list) -> dict:
     return asyncio.run(core.resolve_logins_to_ids(client_id, client_secret, logins))
 
 
+
+
+def fetch_stream_info(client_id: str, client_secret: str, user_id: str) -> dict | None:
+    return asyncio.run(core.fetch_stream_info(client_id, client_secret, user_id))
