@@ -14,6 +14,8 @@ from PySide6.QtWidgets import QApplication, QWidget
 import core
 from gui.helpers import muted_label
 from gui.main_window import MainWindow
+from gui.controllers.bot_controller import BotControlMixin
+from gui.controllers.tray_controller import TrayMixin
 from gui.recordings_panel import RecordingsPanel
 
 
@@ -35,6 +37,8 @@ class GuiSmokeTests(unittest.TestCase):
 
     def test_main_window_and_core_import(self):
         self.assertTrue(callable(MainWindow))
+        self.assertTrue(issubclass(MainWindow, BotControlMixin))
+        self.assertTrue(issubclass(MainWindow, TrayMixin))
         self.assertTrue(hasattr(core, "Settings"))
 
 

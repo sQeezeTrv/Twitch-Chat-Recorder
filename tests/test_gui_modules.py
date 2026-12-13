@@ -2,13 +2,21 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 
 from gui.external_editors import _desktop_argv, _desktop_entry
+from PySide6.QtWidgets import QApplication, QWidget
+
 from gui.chat_metadata import ChatMeta
+from gui.settings_panel import build_settings_panel
+from gui.main_window import MainWindow
+from gui.controllers.bot_controller import BotControlMixin
+from gui.controllers.tray_controller import TrayMixin
 
 
 class ExternalEditorTests(unittest.TestCase):
@@ -43,6 +51,42 @@ class ExternalEditorTests(unittest.TestCase):
                 self.assertTrue(meta.poll())
         self.assertIn("tester", meta.users)
         self.assertEqual(meta.sets["subscriber"]["1"], "badge.png")
+
+
+
+class _SettingsOwner:
+    def __init__(self):
+        self.rec_panel = SimpleNamespace(set_dir=lambda *_: None)
+
+    def _on_field_changed(self, *_): pass
+    def _set_invalid(self, *_): pass
+    def _on_lookup(self, *_): pass
+    def _recordings_dir(self): return Path("chat_logs")
+    def _on_browse_dir(self, *_): pass
+    def _open_auth(self, *_): pass
+    def _on_save(self, *_): pass
+    def _on_start(self, *_): pass
+    def _on_stop(self, *_): pass
+
+
+class GuiStructureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_settings_panel_builder_constructs_widget(self):
+        owner = _SettingsOwner()
+        panel = build_settings_panel(owner)
+        self.assertIsInstance(panel, QWidget)
+        self.assertIn("TWITCH_CLIENT_ID", owner.edits)
+        self.assertIn("TWITCH_OWNER_ID", owner.edits)
+        self.assertIn("TWITCH_STREAM_POLL_SEC", owner.spins)
+        panel.deleteLater()
+
+    def test_main_window_uses_control_mixins(self):
+        self.assertTrue(issubclass(MainWindow, BotControlMixin))
+        self.assertTrue(issubclass(MainWindow, TrayMixin))
 
 
 if __name__ == "__main__":
