@@ -1,6 +1,6 @@
 from ._common import *
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
-from .animations import AnimatedStack, animate_scrollbar, animate_widget_snapshot
+from .animations import AnimatedStack, animate_widget_snapshot
 from .workers import run_in_thread, lookup_logins
 from .helpers import open_path, reveal_in_explorer, muted_label
 from .log_panel import LogPanel
@@ -234,15 +234,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         animation.start()
 
     def show_settings_section(self, key: str) -> None:
-        card = self.settings_cards.get(key)
-        if card is None:
+        page = self.settings_pages.get(key)
+        if page is None:
             return
         self.content_stack.setCurrentWidget(self.settings_panel)
-        QTimer.singleShot(35, lambda c=card: animate_scrollbar(
-            self.settings_scroll.verticalScrollBar(),
-            c.mapTo(self.settings_scroll.widget(), QPoint(0, 0)).y() - 8,
-            self,
-        ))
+        self.settings_stack.setCurrentWidget(page)
 
     def _build_header(self) -> QWidget:
         header = QFrame()
