@@ -105,6 +105,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.rec_panel = RecordingsPanel()
         self.rec_panel.message.connect(lambda msg: self.statusBar().showMessage(msg, 4000))
         self.tabs.addTab(self.log_panel, "Лог")
+        self.tabs.addTab(self.rec_panel, "Записи чата")
 
         self.settings_panel = self._build_settings_panel()
         self.content_stack = AnimatedStack()
@@ -155,7 +156,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         layout.addSpacing(8)
         self.settings_btn = nav_button(
             "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
-            lambda: self.show_settings_section("recordings"),
+            lambda: self.show_settings_section("app"),
         )
         layout.addStretch(1)
         self._sidebar_expanded = False
@@ -206,9 +207,13 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         if animation is not None:
             animation.stop()
             animation.deleteLater()
+        # Start from the currently rendered width so interrupted transitions
+        # reverse smoothly instead of jumping to the previous target width.
+        current_width = self.sidebar.width()
+        self.sidebar.setMaximumWidth(current_width)
         animation = QPropertyAnimation(self.sidebar, b"maximumWidth", self)
         animation.setDuration(380)
-        animation.setStartValue(self.sidebar.maximumWidth())
+        animation.setStartValue(current_width)
         animation.setEndValue(184 if expanded else 58)
         animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._sidebar_animation = animation
@@ -228,7 +233,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.tabs.setCurrentWidget(self.log_panel)
 
     def show_recordings(self) -> None:
-        self.show_settings_section("recordings")
+        self.content_stack.setCurrentWidget(self.tabs)
+        self.tabs.setCurrentWidget(self.rec_panel)
         self.rec_panel.refresh()
 
     def show_settings_section(self, key: str) -> None:
@@ -237,9 +243,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             return
         self.content_stack.setCurrentWidget(self.settings_panel)
         self.settings_stack.setCurrentWidget(page)
-        button = self.settings_nav_buttons.get(key)
-        if button is not None:
-            button.setChecked(True)
 
     def _refresh_dashboard(self) -> None:
         if not hasattr(self, "dashboard"):
