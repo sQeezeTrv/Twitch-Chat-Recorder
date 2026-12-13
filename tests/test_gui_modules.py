@@ -33,8 +33,8 @@ class ExternalEditorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             sidecar = Path(folder) / "recording.meta.jsonl"
             sidecar.write_text(
-                json.dumps({"t": "user", "nick": "Tester", "color": "#123456"}) + "\\n"
-                + json.dumps({"t": "badges", "sets": {"subscriber": {"1": "badge.png"}}}) + "\\n",
+                json.dumps({"t": "user", "nick": "Tester", "color": "#123456"}) + "\n"
+                + json.dumps({"t": "badges", "sets": {"subscriber": {"1": "badge.png"}}}) + "\n",
                 encoding="utf-8",
             )
             with patch("gui.chat_metadata.core.meta_path_for", return_value=sidecar):
