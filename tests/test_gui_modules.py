@@ -10,8 +10,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from gui.external_editors import _desktop_argv, _desktop_entry
-from gui.animations import AnimatedStack
-from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
+from PySide6.QtWidgets import QApplication, QScrollArea, QTabWidget, QWidget
 
 from gui.chat_metadata import ChatMeta
 from gui.settings_panel import build_settings_panel
@@ -85,13 +84,14 @@ class GuiStructureTests(unittest.TestCase):
         self.assertIn("TWITCH_OWNER_ID", owner.edits)
         self.assertIn("TWITCH_STREAM_POLL_SEC", owner.spins)
         self.assertEqual(set(owner.settings_cards), {"app", "accounts", "recording", "auth"})
-        self.assertEqual(set(owner.settings_pages), {"recordings", "app", "accounts", "recording", "auth"})
-        self.assertIsInstance(owner.settings_stack, AnimatedStack)
-        self.assertIsInstance(owner.settings_pages["recordings"], QWidget)
+        self.assertEqual(set(owner.settings_pages), {"app", "accounts", "recording", "auth"})
+        self.assertIsInstance(owner.settings_stack, QTabWidget)
+        self.assertEqual(owner.settings_stack.count(), 4)
+        self.assertEqual([owner.settings_stack.tabText(i) for i in range(4)],
+                         ["Приложение", "Аккаунты", "Запись", "Авторизация"])
         self.assertTrue(all(isinstance(owner.settings_pages[key], QScrollArea)
                             for key in ("app", "accounts", "recording", "auth")))
-        self.assertEqual(set(owner.settings_nav_buttons), set(owner.settings_pages))
-        panel.deleteLater()
+                panel.deleteLater()
 
     def test_dashboard_constructs_and_updates(self):
         owner = SimpleNamespace(
