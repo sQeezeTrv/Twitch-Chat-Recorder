@@ -105,7 +105,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.rec_panel = RecordingsPanel()
         self.rec_panel.message.connect(lambda msg: self.statusBar().showMessage(msg, 4000))
         self.tabs.addTab(self.log_panel, "Лог")
-        self.tabs.addTab(self.rec_panel, "Записи чата")
 
         self.settings_panel = self._build_settings_panel()
         self.content_stack = AnimatedStack()
@@ -122,8 +121,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.setCentralWidget(central)
 
         self.rec_panel.show_requested.connect(
-            lambda: (self.content_stack.setCurrentWidget(self.tabs),
-                     self.tabs.setCurrentWidget(self.rec_panel), self._show_window())
+            lambda: (self.show_recordings(), self._show_window())
         )
 
     def _build_sidebar(self) -> QWidget:
@@ -154,16 +152,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
         self.home_btn = nav_button("⌂", "Главная", "Обзор состояния приложения", self.show_dashboard)
         self.log_btn = nav_button("≡", "Лог", "Открыть журнал событий", self.show_log)
-        self.records_btn = nav_button("▤", "Записи", "Открыть записи чата", self.show_recordings)
         layout.addSpacing(8)
-        nav_button("T", "Приложение", "Настройки приложения Twitch",
-                   lambda: self.show_settings_section("app"))
-        nav_button("@", "Аккаунты", "Настройки аккаунтов и поиск ID",
-                   lambda: self.show_settings_section("accounts"))
-        nav_button("●", "Запись", "Параметры записи чата",
-                   lambda: self.show_settings_section("recording"))
-        nav_button("↗", "Авторизация", "OAuth авторизация Twitch",
-                   lambda: self.show_settings_section("auth"))
+        self.settings_btn = nav_button(
+            "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
+            lambda: self.show_settings_section("recordings"),
+        )
         layout.addStretch(1)
         self._sidebar_expanded = False
         self._sidebar_animation = None
@@ -214,10 +207,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             animation.stop()
             animation.deleteLater()
         animation = QPropertyAnimation(self.sidebar, b"maximumWidth", self)
-        animation.setDuration(190)
+        animation.setDuration(380)
         animation.setStartValue(self.sidebar.maximumWidth())
         animation.setEndValue(184 if expanded else 58)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._sidebar_animation = animation
         def cleanup():
             if self._sidebar_animation is animation:
@@ -235,8 +228,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.tabs.setCurrentWidget(self.log_panel)
 
     def show_recordings(self) -> None:
-        self.content_stack.setCurrentWidget(self.tabs)
-        self.tabs.setCurrentWidget(self.rec_panel)
+        self.show_settings_section("recordings")
         self.rec_panel.refresh()
 
     def show_settings_section(self, key: str) -> None:
@@ -245,6 +237,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             return
         self.content_stack.setCurrentWidget(self.settings_panel)
         self.settings_stack.setCurrentWidget(page)
+        button = self.settings_nav_buttons.get(key)
+        if button is not None:
+            button.setChecked(True)
 
     def _refresh_dashboard(self) -> None:
         if not hasattr(self, "dashboard"):
@@ -484,7 +479,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._applied_theme = name
 
         if snapshot is not None:
-            animate_widget_snapshot(self, snapshot, 230)
+            animate_widget_snapshot(self, snapshot, 460)
 
     def set_theme_mode(self, mode: str) -> None:
         self._theme_mode = mode
