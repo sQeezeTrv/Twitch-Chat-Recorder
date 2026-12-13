@@ -114,6 +114,24 @@ def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 19
 
 
 
+
+class _SnapshotOverlay(QWidget):
+    """Непрозрачный снимок старого интерфейса для короткого crossfade."""
+
+    def __init__(self, snapshot: QPixmap, parent: QWidget):
+        super().__init__(parent)
+        self._snapshot = snapshot
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setGeometry(parent.rect())
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawPixmap(self.rect(), self._snapshot)
+        painter.end()
+
+
 def animate_widget_snapshot(owner: QWidget, snapshot: QPixmap, duration: int = 220) -> None:
     """Растворяет снимок прежнего интерфейса поверх уже обновлённой темы."""
     previous = getattr(owner, "_theme_overlay", None)
@@ -125,19 +143,7 @@ def animate_widget_snapshot(owner: QWidget, snapshot: QPixmap, duration: int = 2
         previous.hide()
         previous.deleteLater()
 
-    overlay = QWidget(owner)
-    overlay.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-    overlay.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
-    overlay.setGeometry(owner.rect())
-    overlay._snapshot = snapshot
-
-    def paint_snapshot(event):
-        painter = QPainter(overlay)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        painter.drawPixmap(overlay.rect(), overlay._snapshot)
-        painter.end()
-
-    overlay.paintEvent = paint_snapshot
+    overlay = _SnapshotOverlay(snapshot, owner)
     effect = QGraphicsOpacityEffect(overlay)
     effect.setOpacity(1.0)
     overlay.setGraphicsEffect(effect)
