@@ -3,6 +3,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import sys
 from ._common import *
+from .theme import palette_is_dark
 from .main_window import MainWindow
 
 def main() -> int:
