@@ -111,3 +111,53 @@ def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 19
         lambda o=owner, a=animation: (setattr(o, "_scroll_animation", None), a.deleteLater())
     )
     animation.start()
+
+
+
+def animate_widget_snapshot(owner: QWidget, snapshot: QPixmap, duration: int = 220) -> None:
+    """Растворяет снимок прежнего интерфейса поверх уже обновлённой темы."""
+    previous = getattr(owner, "_theme_overlay", None)
+    previous_animation = getattr(owner, "_theme_animation", None)
+    if previous_animation is not None:
+        previous_animation.stop()
+        previous_animation.deleteLater()
+    if previous is not None:
+        previous.hide()
+        previous.deleteLater()
+
+    overlay = QWidget(owner)
+    overlay.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+    overlay.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+    overlay.setGeometry(owner.rect())
+    overlay._snapshot = snapshot
+
+    def paint_snapshot(event):
+        painter = QPainter(overlay)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawPixmap(overlay.rect(), overlay._snapshot)
+        painter.end()
+
+    overlay.paintEvent = paint_snapshot
+    effect = QGraphicsOpacityEffect(overlay)
+    effect.setOpacity(1.0)
+    overlay.setGraphicsEffect(effect)
+    overlay.show()
+    overlay.raise_()
+
+    animation = QPropertyAnimation(effect, b"opacity", owner)
+    animation.setDuration(duration)
+    animation.setStartValue(1.0)
+    animation.setEndValue(0.0)
+    animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+    owner._theme_overlay = overlay
+    owner._theme_animation = animation
+
+    def cleanup():
+        if getattr(owner, "_theme_overlay", None) is overlay:
+            owner._theme_overlay = None
+            owner._theme_animation = None
+        overlay.deleteLater()
+        animation.deleteLater()
+
+    animation.finished.connect(cleanup)
+    animation.start()
