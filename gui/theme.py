@@ -96,6 +96,10 @@ QWidget { color: $text; }
 QMainWindow { background: $bg; }
 #Header { background: $surface; border-bottom: 1px solid $border; }
 #AppTitle { font-size: 13pt; font-weight: 600; }
+#DashboardTitle { font-size: 19pt; font-weight: 650; }
+#SettingsPageTitle { font-size: 16pt; font-weight: 650; }
+QLabel#DashboardValue { font-size: 16pt; font-weight: 650; padding-top: 4px; }
+QLabel#DashboardRecent { color: $muted; }
 QLabel[muted="true"] { color: $muted; }
 QFrame#Card { background: $surface; border: 1px solid $border; border-radius: 10px; }
 QLabel#CardTitle { font-weight: 600; font-size: 10.5pt; }
