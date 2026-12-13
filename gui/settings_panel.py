@@ -112,26 +112,33 @@ def build_settings_panel(window) -> QWidget:
     row.addWidget(self.auth_owner_btn)
     auth_lay.addLayout(row)
 
-    inner = QWidget()
-    inner_lay = QVBoxLayout(inner)
-    inner_lay.setContentsMargins(0, 0, 6, 0)
-    inner_lay.setSpacing(12)
+    from .animations import AnimatedStack
+
     window.settings_cards = {
         "app": app_card,
         "accounts": acc_card,
         "recording": rec_card,
         "auth": auth_card,
     }
-    for card in (app_card, acc_card, rec_card, auth_card):
-        inner_lay.addWidget(card)
-    inner_lay.addStretch(1)
+    window.settings_pages = {}
+    settings_stack = AnimatedStack()
+    window.settings_stack = settings_stack
 
-    scroll = QScrollArea()
-    scroll.setObjectName("SettingsScroll")
-    scroll.setWidgetResizable(True)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    scroll.setWidget(inner)
-    window.settings_scroll = scroll
+    for key, card in window.settings_cards.items():
+        page_content = QWidget()
+        page_layout = QVBoxLayout(page_content)
+        page_layout.setContentsMargins(0, 0, 6, 0)
+        page_layout.setSpacing(12)
+        page_layout.addWidget(card)
+        page_layout.addStretch(1)
+
+        page = QScrollArea()
+        page.setObjectName("SettingsPage")
+        page.setWidgetResizable(True)
+        page.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        page.setWidget(page_content)
+        settings_stack.addWidget(page)
+        window.settings_pages[key] = page
 
     # --- кнопки действий (всегда видны внизу) ---
     self.save_btn = QPushButton("Сохранить")
@@ -154,6 +161,6 @@ def build_settings_panel(window) -> QWidget:
     lay = QVBoxLayout(panel)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(10)
-    lay.addWidget(scroll, 1)
+    lay.addWidget(settings_stack, 1)
     lay.addLayout(actions)
     return panel
