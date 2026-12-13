@@ -62,7 +62,7 @@ except ImportError:
 
 try:
     import core
-    import service
+    from core import service
     _CORE_IMPORT_ERROR = None
 except ImportError as _exc:  # не хватает библиотек - покажем понятное окно в main()
     core = None
