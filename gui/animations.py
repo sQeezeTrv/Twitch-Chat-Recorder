@@ -58,13 +58,16 @@ class AnimatedStack(QStackedWidget):
             return
 
         width = max(1, self.width())
+        direction = 1 if index > previous_index else -1
+        incoming_start = QPoint(width * direction, 0)
+        outgoing_end = QPoint(-width * direction, 0)
         origin = QPoint(0, 0)
         self._outgoing_widget = previous_widget
 
         previous_widget.setGeometry(self.rect())
         previous_widget.show()
         current.setGeometry(self.rect())
-        current.move(width, 0)
+        current.move(incoming_start)
         current.show()
         previous_widget.raise_()
 
@@ -72,12 +75,12 @@ class AnimatedStack(QStackedWidget):
         outgoing = QPropertyAnimation(previous_widget, b"pos", group)
         outgoing.setDuration(self.DURATION_MS)
         outgoing.setStartValue(origin)
-        outgoing.setEndValue(QPoint(-width, 0))
+        outgoing.setEndValue(outgoing_end)
         outgoing.setEasingCurve(QEasingCurve.Type.OutCubic)
 
         incoming = QPropertyAnimation(current, b"pos", group)
         incoming.setDuration(self.DURATION_MS)
-        incoming.setStartValue(QPoint(width, 0))
+        incoming.setStartValue(incoming_start)
         incoming.setEndValue(origin)
         incoming.setEasingCurve(QEasingCurve.Type.OutCubic)
 
