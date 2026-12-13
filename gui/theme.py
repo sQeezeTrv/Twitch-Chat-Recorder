@@ -1,0 +1,213 @@
+from ._common import *
+
+# ==========================================
+# ТЕМЫ
+# ==========================================
+
+THEMES = {
+    "light": dict(
+        bg="#f4f5f7", surface="#ffffff", surface_alt="#f0f1f4", border="#dcdfe4",
+        border_strong="#c4c9d1", text="#1f2328", muted="#667085", accent="#7c3aed",
+        accent_hover="#6d28d9", accent_text="#ffffff", accent_soft="#ede9fe",
+        danger="#d92d20", danger_soft="#fee4e2", success="#12805c", success_soft="#dcfae6",
+        warning="#b54708", warning_soft="#fef0c7", link="#6d28d9", selection="#c4b5fd",
+        log_bg="#fbfbfc",
+    ),
+    "dark": dict(
+        bg="#0e1014", surface="#16191f", surface_alt="#1d2129", border="#2a2f38",
+        border_strong="#3a404b", text="#e4e7ec", muted="#98a2b3", accent="#9f7aea",
+        accent_hover="#b794f4", accent_text="#0e1014", accent_soft="#2a2140",
+        danger="#f97066", danger_soft="#3b1a1a", success="#47cd89", success_soft="#163626",
+        warning="#fdb022", warning_soft="#3a2c10", link="#c4a7ff", selection="#4c3a7a",
+        log_bg="#111318",
+    ),
+}
+
+QSS = Template("""
+QWidget { color: $text; }
+QMainWindow { background: $bg; }
+#Header { background: $surface; border-bottom: 1px solid $border; }
+#AppTitle { font-size: 13pt; font-weight: 600; }
+QLabel[muted="true"] { color: $muted; }
+QFrame#Card { background: $surface; border: 1px solid $border; border-radius: 10px; }
+QLabel#CardTitle { font-weight: 600; font-size: 10.5pt; }
+
+QLineEdit, QSpinBox, QComboBox {
+    background: $surface_alt; border: 1px solid $border; border-radius: 6px;
+    padding: 5px 8px; selection-background-color: $selection;
+}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border: 1px solid $accent; }
+QLineEdit:disabled, QSpinBox:disabled { color: $muted; }
+QLineEdit[invalid="true"] { border: 1px solid $danger; }
+QSpinBox { padding-right: 24px; }
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border; width: 22px; border: none; background: transparent;
+}
+QSpinBox::up-button { subcontrol-position: top right; border-top-right-radius: 6px; }
+QSpinBox::down-button { subcontrol-position: bottom right; border-bottom-right-radius: 6px; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: $border; }
+QSpinBox::up-arrow { image: url("$arrow_up"); width: 10px; height: 10px; }
+QSpinBox::down-arrow { image: url("$arrow_down"); width: 10px; height: 10px; }
+QComboBox { padding-right: 24px; }
+QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border: none; }
+QComboBox::down-arrow { image: url("$arrow_down"); width: 10px; height: 10px; }
+QComboBox QAbstractItemView {
+    background: $surface; border: 1px solid $border; outline: 0;
+    selection-background-color: $accent_soft; selection-color: $text;
+}
+
+QPushButton, QToolButton {
+    background: $surface_alt; border: 1px solid $border; border-radius: 6px; padding: 6px 12px;
+}
+QPushButton:hover, QToolButton:hover { border-color: $border_strong; background: $surface; }
+QPushButton:disabled, QToolButton:disabled { color: $muted; background: $surface_alt; border-color: $border; }
+QPushButton[kind="primary"] { background: $accent; color: $accent_text; border-color: $accent; font-weight: 600; }
+QPushButton[kind="primary"]:hover { background: $accent_hover; border-color: $accent_hover; }
+QPushButton[kind="danger"] { background: transparent; color: $danger; border-color: $danger; }
+QPushButton[kind="danger"]:hover { background: $danger_soft; }
+QPushButton[kind="primary"]:disabled, QPushButton[kind="danger"]:disabled {
+    background: $surface_alt; color: $muted; border-color: $border;
+}
+QPushButton[dirty="true"] { border-color: $accent; color: $accent; font-weight: 600; }
+QToolButton#ThemeButton { font-size: 12pt; padding: 3px 8px; }
+
+QLabel[pill="true"] { border-radius: 11px; padding: 3px 10px; font-weight: 600; }
+QLabel[state="running"] { background: $success_soft; color: $success; }
+QLabel[state="stopping"], QLabel[state="waiting"] { background: $warning_soft; color: $warning; }
+QLabel[state="stopped"] { background: $surface_alt; color: $muted; }
+QLabel[state="rec"] { background: $danger_soft; color: $danger; }
+
+QTabWidget::pane { border: 1px solid $border; border-radius: 10px; background: $surface; top: -1px; }
+QTabBar::tab { background: transparent; padding: 7px 14px; border: none; color: $muted; margin-right: 2px; }
+QTabBar::tab:selected { color: $text; border-bottom: 2px solid $accent; }
+QTabBar::tab:hover { color: $text; }
+
+QTextBrowser, QTreeWidget {
+    background: $log_bg; border: 1px solid $border; border-radius: 8px;
+    selection-background-color: $selection; selection-color: $text;
+}
+QTextBrowser {
+    font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", "Menlo", "DejaVu Sans Mono", monospace;
+}
+QTextBrowser#ChatView {
+    font-family: "Segoe UI", "Inter", "Noto Sans", "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt;
+}
+QPushButton#MenuButton { padding-right: 26px; }
+QPushButton::menu-indicator {
+    image: url("$arrow_down"); subcontrol-position: center right;
+    width: 10px; height: 10px; subcontrol-origin: border; right: 9px;
+}
+QTreeWidget::item { padding: 4px 2px; }
+QHeaderView::section {
+    background: $surface_alt; color: $muted; border: none;
+    border-bottom: 1px solid $border; padding: 6px 8px;
+}
+
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: $border_strong; border-radius: 4px; min-height: 30px; }
+QScrollBar::handle:horizontal { background: $border_strong; border-radius: 4px; min-width: 30px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+QScrollArea { background: transparent; border: none; }
+QSplitter::handle { background: transparent; }
+QMenuBar { background: $surface; }
+QMenuBar::item { padding: 4px 10px; background: transparent; }
+QMenuBar::item:selected { background: $surface_alt; border-radius: 4px; }
+QMenu { background: $surface; border: 1px solid $border; padding: 4px; }
+QMenu::item { padding: 6px 24px 6px 20px; border-radius: 4px; }
+QMenu::item:selected { background: $accent_soft; }
+QMenu::item:disabled { color: $muted; }
+QMenu::separator { height: 1px; background: $border; margin: 4px 6px; }
+QStatusBar { background: $surface; border-top: 1px solid $border; color: $muted; }
+QToolTip { background: $surface; color: $text; border: 1px solid $border; padding: 4px; }
+""")
+
+
+def arrow_images(color: str) -> dict:
+    """QSS не умеет рисовать стрелки сам, поэтому кладём крошечные SVG во временную папку."""
+    folder = Path(tempfile.gettempdir()) / "twitch_chat_recorder_qss"
+    result = {}
+    try:
+        folder.mkdir(exist_ok=True)
+        for name, points in (("up", "2,7.5 6,3.5 10,7.5"), ("down", "2,4.5 6,8.5 10,4.5")):
+            path = folder / f"{name}_{color.lstrip('#')}.svg"
+            if not path.exists():
+                path.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12">'
+                    f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="1.6" '
+                    'stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                    encoding="utf-8",
+                )
+            result[f"arrow_{name}"] = path.as_posix()
+    except OSError:
+        result = {"arrow_up": "", "arrow_down": ""}
+    return result
+
+
+def make_palette(t: dict) -> QPalette:
+    """Палитра для Fusion: по ней рисуются диалоги, галочки и всё, что не покрыто QSS."""
+    p = QPalette()
+    roles = {
+        QPalette.ColorRole.Window: t["bg"], QPalette.ColorRole.WindowText: t["text"],
+        QPalette.ColorRole.Base: t["surface_alt"], QPalette.ColorRole.AlternateBase: t["surface"],
+        QPalette.ColorRole.Text: t["text"], QPalette.ColorRole.Button: t["surface_alt"],
+        QPalette.ColorRole.ButtonText: t["text"], QPalette.ColorRole.Highlight: t["accent"],
+        QPalette.ColorRole.HighlightedText: t["accent_text"], QPalette.ColorRole.ToolTipBase: t["surface"],
+        QPalette.ColorRole.ToolTipText: t["text"], QPalette.ColorRole.PlaceholderText: t["muted"],
+        QPalette.ColorRole.Link: t["link"], QPalette.ColorRole.BrightText: t["danger"],
+    }
+    for role, color in roles.items():
+        p.setColor(role, QColor(color))
+    for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText):
+        p.setColor(QPalette.ColorGroup.Disabled, role, QColor(t["muted"]))
+    return p
+
+
+def palette_is_dark(palette: QPalette) -> bool:
+    return palette.color(QPalette.ColorRole.Window).lightness() < 128
+
+
+def system_is_dark(fallback: bool) -> bool:
+    """Тема ОС: Qt 6.5+ отдаёт её напрямую, на старых версиях - по исходной палитре."""
+    hints = QGuiApplication.styleHints()
+    getter = getattr(hints, "colorScheme", None)
+    if getter is not None:
+        scheme = getter()
+        if scheme == Qt.ColorScheme.Dark:
+            return True
+        if scheme == Qt.ColorScheme.Light:
+            return False
+    return fallback
+
+
+def repolish(widget: QWidget) -> None:
+    """Перечитать QSS после смены динамического свойства (kind/state/invalid...)."""
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+
+
+def make_app_icon(rec: bool = False) -> QIcon:
+    """Иконка рисуется кодом, чтобы не таскать файлы рядом со скриптом."""
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#9146ff"))
+    p.drawRoundedRect(QRectF(2, 2, 60, 60), 14, 14)
+    p.setBrush(QColor("#ffffff"))
+    p.drawRoundedRect(QRectF(13, 15, 38, 25), 6, 6)
+    p.drawPolygon(QPolygonF([QPointF(21, 38), QPointF(21, 49), QPointF(32, 38)]))
+    p.setBrush(QColor("#9146ff"))
+    for x in (23, 32, 41):
+        p.drawEllipse(QPointF(x, 27.5), 2.8, 2.8)
+    if rec:
+        p.setPen(QPen(QColor("#ffffff"), 3))
+        p.setBrush(QColor("#ef4444"))
+        p.drawEllipse(QPointF(50, 14), 10, 10)
+    p.end()
+    return QIcon(pm)
+
+
