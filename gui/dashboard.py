@@ -93,7 +93,7 @@ class Dashboard(QWidget):
         for pattern, headline in known:
             if re.search(pattern, message, re.IGNORECASE):
                 return headline
-        message = re.split(r"(?<=[.!?])\\s+", message, maxsplit=1)[0].strip()
+        message = re.split(r"(?<=[.!?])\s+", message, maxsplit=1)[0].strip()
         return message.rstrip(" .")[:84].rstrip()
 
     def update_data(self, *, state: str, uptime: str, recording_count: int,
