@@ -43,7 +43,7 @@ except ImportError:
 
 try:
     from PySide6.QtCore import (
-        QEvent, QObject, QPointF, QRectF, QRunnable, QSize, QSettings, QThreadPool, QTimer, QUrl, QPropertyAnimation, QEasingCurve, QVariantAnimation,
+        QEvent, QObject, QPoint, QPointF, QRectF, QRunnable, QSize, QSettings, QThreadPool, QTimer, QUrl, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve, QVariantAnimation,
         QFileSystemWatcher, Qt, Signal,
     )
     from PySide6.QtGui import (
