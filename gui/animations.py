@@ -36,6 +36,7 @@ class AnimatedStack(QStackedWidget):
         animation = getattr(widget, "_page_fade_animation", None)
         if animation is not None:
             animation.stop()
+            animation.deleteLater()
 
         effect.setOpacity(0.0)
         animation = QPropertyAnimation(effect, b"opacity", self)
@@ -44,6 +45,9 @@ class AnimatedStack(QStackedWidget):
         animation.setEndValue(1.0)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         widget._page_fade_animation = animation
+        animation.finished.connect(
+            lambda w=widget, a=animation: (setattr(w, "_page_fade_animation", None), a.deleteLater())
+        )
         animation.start()
 
 
@@ -52,6 +56,7 @@ def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 19
     animation = getattr(owner, "_scroll_animation", None)
     if animation is not None:
         animation.stop()
+        animation.deleteLater()
 
     target = max(scrollbar.minimum(), min(int(target), scrollbar.maximum()))
     if scrollbar.value() == target:
@@ -63,4 +68,7 @@ def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 19
     animation.setEndValue(target)
     animation.setEasingCurve(QEasingCurve.Type.OutCubic)
     owner._scroll_animation = animation
+    animation.finished.connect(
+        lambda o=owner, a=animation: (setattr(o, "_scroll_animation", None), a.deleteLater())
+    )
     animation.start()
