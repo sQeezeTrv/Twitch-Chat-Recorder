@@ -173,12 +173,26 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         return rail
 
     def eventFilter(self, watched, event) -> bool:
-        if watched is self.sidebar or any(watched is item[0] for item in self._nav_items):
-            if event.type() == QEvent.Type.Enter:
-                self._sidebar_collapse_timer.stop()
-                self._set_sidebar_expanded(True)
-            elif event.type() == QEvent.Type.Leave:
-                self._sidebar_collapse_timer.start()
+        # Qt may deliver events while __init__ is still building the sidebar,
+        # and again while QObject wrappers are being torn down at application exit.
+        if getattr(self, "_closing", True):
+            return super().eventFilter(watched, event)
+
+        sidebar = getattr(self, "sidebar", None)
+        nav_items = getattr(self, "_nav_items", ())
+        if watched is sidebar or any(watched is item[0] for item in nav_items):
+            timer = getattr(self, "_sidebar_collapse_timer", None)
+            if timer is None:
+                return super().eventFilter(watched, event)
+            try:
+                if event.type() == QEvent.Type.Enter:
+                    timer.stop()
+                    self._set_sidebar_expanded(True)
+                elif event.type() == QEvent.Type.Leave:
+                    timer.start()
+            except RuntimeError:
+                # The underlying C++ QObject may already have been deleted by Qt.
+                pass
         return super().eventFilter(watched, event)
 
     def _collapse_sidebar_if_outside(self) -> None:
