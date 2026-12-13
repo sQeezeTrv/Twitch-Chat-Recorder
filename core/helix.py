@@ -146,6 +146,22 @@ class HelixClient:
                     }
         return sets
 
+    async def stream_info(self, user_id: str) -> dict | None:
+        """Возвращает краткую информацию об эфире канала или None, если он не в эфире."""
+        uid = str(user_id).strip()
+        if not uid.isdigit():
+            raise HelixError("некорректный ID канала")
+        payload = await self._get("/streams", [("user_id", uid)])
+        streams = payload.get("data") or []
+        if not streams:
+            return None
+        stream = streams[0]
+        return {
+            "viewer_count": max(0, int(stream.get("viewer_count") or 0)),
+            "title": str(stream.get("title") or ""),
+            "game_name": str(stream.get("game_name") or ""),
+        }
+
     async def live_user_ids(self, user_ids: list[str]) -> set[str]:
         ids = [str(u).strip() for u in user_ids if str(u).strip()]
         live: set[str] = set()
@@ -231,3 +247,10 @@ async def ensure_resolved_settings(settings: Settings) -> Settings:
         bot_login=bot_login,
         owner_login=owner_login,
     )
+
+async def fetch_stream_info(client_id: str, client_secret: str, user_id: str) -> dict | None:
+    helix = HelixClient(client_id, client_secret)
+    try:
+        return await helix.stream_info(user_id)
+    finally:
+        await helix.close()
