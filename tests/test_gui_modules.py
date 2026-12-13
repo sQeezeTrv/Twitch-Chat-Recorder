@@ -85,9 +85,12 @@ class GuiStructureTests(unittest.TestCase):
         self.assertIn("TWITCH_OWNER_ID", owner.edits)
         self.assertIn("TWITCH_STREAM_POLL_SEC", owner.spins)
         self.assertEqual(set(owner.settings_cards), {"app", "accounts", "recording", "auth"})
-        self.assertEqual(set(owner.settings_pages), {"app", "accounts", "recording", "auth"})
+        self.assertEqual(set(owner.settings_pages), {"recordings", "app", "accounts", "recording", "auth"})
         self.assertIsInstance(owner.settings_stack, AnimatedStack)
-        self.assertTrue(all(isinstance(page, QScrollArea) for page in owner.settings_pages.values()))
+        self.assertIsInstance(owner.settings_pages["recordings"], QWidget)
+        self.assertTrue(all(isinstance(owner.settings_pages[key], QScrollArea)
+                            for key in ("app", "accounts", "recording", "auth")))
+        self.assertEqual(set(owner.settings_nav_buttons), set(owner.settings_pages))
         panel.deleteLater()
 
     def test_dashboard_constructs_and_updates(self):
