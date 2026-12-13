@@ -127,9 +127,24 @@ def build_settings_panel(window) -> QWidget:
     for key, card in window.settings_cards.items():
         page_content = QWidget()
         page_layout = QVBoxLayout(page_content)
-        page_layout.setContentsMargins(0, 0, 6, 0)
-        page_layout.setSpacing(12)
-        page_layout.addWidget(card)
+        page_layout.setContentsMargins(8, 8, 8, 8)
+        page_layout.setSpacing(10)
+        page_title = QLabel({
+            "app": "Приложение Twitch", "accounts": "Аккаунты",
+            "recording": "Запись чата", "auth": "Авторизация",
+        }[key])
+        page_title.setObjectName("SettingsPageTitle")
+        descriptions = {
+            "app": "Данные приложения из Twitch Developer Console.",
+            "accounts": "Укажи аккаунт бота и канал, сообщения которого нужно записывать.",
+            "recording": "Папка, параметры опроса эфира и автоматическая запись.",
+            "auth": "Подключение бота и владельца канала через Twitch OAuth.",
+        }
+        page_description = muted_label(descriptions[key])
+        page_layout.addWidget(page_title)
+        page_layout.addWidget(page_description)
+        card.setMaximumWidth(900)
+        page_layout.addWidget(card, 0, Qt.AlignmentFlag.AlignLeft)
         page_layout.addStretch(1)
 
         page = QScrollArea()
@@ -157,7 +172,7 @@ def build_settings_panel(window) -> QWidget:
     actions.addWidget(self.stop_btn)
 
     panel = QWidget()
-    panel.setMinimumWidth(360)
+    panel.setMinimumWidth(320)
     lay = QVBoxLayout(panel)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(10)
