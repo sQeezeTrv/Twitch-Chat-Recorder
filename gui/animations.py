@@ -4,14 +4,15 @@ from ._common import *
 
 
 class AnimatedStack(QStackedWidget):
-    """QStackedWidget с коротким плавным появлением новой страницы."""
+    """QStackedWidget с коротким горизонтальным переходом между страницами."""
 
-    DURATION_MS = 175
+    DURATION_MS = 190
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._animations_enabled = False
-        self._fade_effects = {}
+        self._transition_group = None
+        self._outgoing_widget = None
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -20,35 +21,69 @@ class AnimatedStack(QStackedWidget):
     def setCurrentWidget(self, widget) -> None:
         self.setCurrentIndex(self.indexOf(widget))
 
+    def _finish_transition(self) -> None:
+        group = self._transition_group
+        outgoing = self._outgoing_widget
+        self._transition_group = None
+        self._outgoing_widget = None
+        if group is not None:
+            group.stop()
+            group.deleteLater()
+        if outgoing is not None:
+            outgoing.hide()
+            outgoing.move(0, 0)
+        current = self.currentWidget()
+        if current is not None:
+            current.move(0, 0)
+            current.show()
+            current.raise_()
+
     def setCurrentIndex(self, index: int) -> None:
-        previous = self.currentIndex()
+        previous_index = self.currentIndex()
+        if self._transition_group is not None:
+            self._finish_transition()
+
+        previous_widget = self.currentWidget()
         super().setCurrentIndex(index)
-        if not self._animations_enabled or index == previous or index < 0:
+        if (
+            not self._animations_enabled
+            or index == previous_index
+            or index < 0
+            or previous_widget is None
+        ):
             return
 
-        widget = self.widget(index)
-        effect = self._fade_effects.get(widget)
-        if effect is None:
-            effect = QGraphicsOpacityEffect(widget)
-            widget.setGraphicsEffect(effect)
-            self._fade_effects[widget] = effect
+        current = self.currentWidget()
+        if current is None:
+            return
 
-        animation = getattr(widget, "_page_fade_animation", None)
-        if animation is not None:
-            animation.stop()
-            animation.deleteLater()
+        width = max(1, self.width())
+        origin = QPoint(0, 0)
+        self._outgoing_widget = previous_widget
 
-        effect.setOpacity(0.0)
-        animation = QPropertyAnimation(effect, b"opacity", self)
-        animation.setDuration(self.DURATION_MS)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        widget._page_fade_animation = animation
-        animation.finished.connect(
-            lambda w=widget, a=animation: (setattr(w, "_page_fade_animation", None), a.deleteLater())
-        )
-        animation.start()
+        previous_widget.setGeometry(self.rect())
+        previous_widget.show()
+        current.setGeometry(self.rect())
+        current.move(width, 0)
+        current.show()
+        previous_widget.raise_()
+
+        group = QParallelAnimationGroup(self)
+        outgoing = QPropertyAnimation(previous_widget, b"pos", group)
+        outgoing.setDuration(self.DURATION_MS)
+        outgoing.setStartValue(origin)
+        outgoing.setEndValue(QPoint(-width, 0))
+        outgoing.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        incoming = QPropertyAnimation(current, b"pos", group)
+        incoming.setDuration(self.DURATION_MS)
+        incoming.setStartValue(QPoint(width, 0))
+        incoming.setEndValue(origin)
+        incoming.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        self._transition_group = group
+        group.finished.connect(self._finish_transition)
+        group.start()
 
 
 def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 190) -> None:
@@ -60,6 +95,7 @@ def animate_scrollbar(scrollbar, target: int, owner: QWidget, duration: int = 19
 
     target = max(scrollbar.minimum(), min(int(target), scrollbar.maximum()))
     if scrollbar.value() == target:
+        owner._scroll_animation = None
         return
 
     animation = QPropertyAnimation(scrollbar, b"value", owner)
