@@ -189,7 +189,7 @@ QToolButton#NavButton {
     padding: 9px 10px; text-align: left; font-weight: 500;
 }
 QToolButton#NavButton:hover { background: $surface_alt; border-color: $border; }
-QToolButton#NavButton:pressed { background: $accent_soft; }
+QToolButton#NavButton:pressed, QToolButton#NavButton:checked { background: $accent_soft; border-color: $border; }
 QToolButton#NavButton::menu-indicator { image: none; width: 0; }
 
 QMenuBar { background: $surface; }
