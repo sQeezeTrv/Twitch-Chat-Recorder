@@ -4,6 +4,7 @@ This mixin deliberately preserves the existing method names and UI callbacks.
 It expects the state/widgets/services initialized by MainWindow.__init__.
 """
 from .._common import *
+from ..theme import repolish
 
 
 class BotControlMixin:
