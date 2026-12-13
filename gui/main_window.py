@@ -68,7 +68,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         if not core.ENV_PATH.exists():
             core._gui_log(
                 logging.INFO,
-                f"Файл .env не найден. Заполните настройки слева и нажмите «Сохранить» ({core.ENV_PATH}).",
+                f"Файл .env не найден. Откройте разделы настроек в боковой панели и нажмите «Сохранить» ({core.ENV_PATH}).",
             )
 
     # ---------- построение интерфейса ----------
@@ -198,7 +198,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         animation.setEndValue(1.0)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         menu._fade_animation = animation
-        animation.finished.connect(lambda a=animation: a.deleteLater())
+        def cleanup():
+            if getattr(menu, "_fade_animation", None) is animation:
+                menu._fade_animation = None
+            animation.deleteLater()
+
+        animation.finished.connect(cleanup)
         animation.start()
 
     def _update_sidebar_labels(self) -> None:
@@ -220,7 +225,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         animation.setEndValue(176 if self._sidebar_expanded else 58)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._sidebar_animation = animation
-        animation.finished.connect(lambda a=animation: a.deleteLater())
+        def cleanup():
+            if getattr(self, "_sidebar_animation", None) is animation:
+                self._sidebar_animation = None
+            animation.deleteLater()
+
+        animation.finished.connect(cleanup)
         animation.start()
 
     def show_settings_section(self, key: str) -> None:
