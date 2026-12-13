@@ -10,7 +10,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from gui.external_editors import _desktop_argv, _desktop_entry
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 
 from gui.chat_metadata import ChatMeta
 from gui.settings_panel import build_settings_panel
@@ -82,6 +82,8 @@ class GuiStructureTests(unittest.TestCase):
         self.assertIn("TWITCH_CLIENT_ID", owner.edits)
         self.assertIn("TWITCH_OWNER_ID", owner.edits)
         self.assertIn("TWITCH_STREAM_POLL_SEC", owner.spins)
+        self.assertEqual(set(owner.settings_cards), {"app", "accounts", "recording", "auth"})
+        self.assertIsInstance(owner.settings_scroll, QScrollArea)
         panel.deleteLater()
 
     def test_main_window_uses_control_mixins(self):
