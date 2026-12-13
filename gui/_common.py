@@ -84,6 +84,20 @@ REC_DONE_RE = re.compile(
 
 STATE_TEXT = {"running": "● Запущен", "stopping": "● Останавливается…", "stopped": "● Остановлен"}
 
+# Константы формата и буферизации просмотрщика чата.
+CHAT_LINE_RE = re.compile(r"^\\[(\\d{4}-\\d{2}-\\d{2}) (\\d{2}:\\d{2}:\\d{2})\\] ([^:]+?): ?(.*)$")
+CHAT_TOKEN_RE = re.compile(r"(https?://\\S+)|(@\\w+)")
+READER_MAX_LINES = 20000  # ограничиваем память при чтении больших записей
+READER_POLL_MS = 700
+
+# Цвета Twitch для пользователей без собственного цвета и старых записей.
+TWITCH_DEFAULT_COLORS = (
+    "#FF0000", "#0000FF", "#008000", "#B22222", "#FF7F50", "#9ACD32", "#FF4500", "#2E8B57",
+    "#DAA520", "#D2691E", "#5F9EA0", "#1E90FF", "#FF69B4", "#8A2BE2", "#00FF7F",
+)
+NICK_LOGIN_RE = re.compile(r"^.*\\(([A-Za-z0-9_]+)\\)$")  # «отображаемое имя (login)»
+
+
 
 
 # Shared imports and constants for GUI modules.
