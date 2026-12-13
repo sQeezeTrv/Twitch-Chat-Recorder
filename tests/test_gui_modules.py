@@ -102,10 +102,13 @@ class GuiStructureTests(unittest.TestCase):
         dashboard.update_data(
             state="running", uptime="00:01:02", recording_count=1,
             files_count=3, setup_ready=True, account="channel",
-            auth_text="Бот и владелец подключены", viewer_text="42", recent=[(20, "test event")],
+            auth_text="Бот и владелец подключены", viewer_text="42",
+            recent=[(20, "Описание события " + "подробности " * 20)],
         )
         self.assertEqual(dashboard.cards["viewers"].text(), "42")
         self.assertEqual(dashboard.cards["files"].text(), "3")
+        self.assertTrue(dashboard.recent.text().startswith("Описание события"))
+        self.assertTrue(dashboard.recent.text().endswith("…"))
         dashboard.deleteLater()
 
     def test_main_window_uses_control_mixins(self):
