@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Twitch Chat Recorder
+Comment=Record and inspect Twitch chat
+Exec=AppRun
+Icon=twitch-chat-recorder
+Terminal=false
+Categories=Network;Utility;
+StartupNotify=true
