@@ -122,6 +122,24 @@ class Page(QWidget):
         pass
 
 
+class TaskSignals(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+
+
+class TaskRunner(QRunnable):
+    def __init__(self, callback):
+        super().__init__()
+        self.callback = callback
+        self.signals = TaskSignals()
+
+    def run(self):
+        try:
+            self.signals.finished.emit(self.callback())
+        except Exception as exc:
+            self.signals.failed.emit(str(exc))
+
+
 class SearchPage(Page):
     def __init__(self, owner):
         super().__init__("Поиск по архиву", "Найди сообщение, автора или фразу сразу во всех сохранённых чатах.")
@@ -165,19 +183,32 @@ class SearchPage(Page):
         self.status.setText("Идёт поиск по архиву…")
         self.table.setRowCount(0)
         scope = self.scope.currentIndex()
-        found = []
-        scanned = 0
-        for path in archive_files(self.owner._recordings_dir()):
-            scanned += 1
-            for message in iter_messages(path):
-                user_hit = needle in message.user.casefold()
-                text_hit = needle in message.text.casefold()
-                if (scope == 0 and (user_hit or text_hit)) or (scope == 1 and text_hit) or (scope == 2 and user_hit):
-                    found.append((message, path))
-                    if len(found) >= self.limit.value():
-                        break
-            if len(found) >= self.limit.value():
-                break
+        limit = self.limit.value()
+        directory = self.owner._recordings_dir()
+
+        def scan():
+            found = []
+            scanned = 0
+            for path in archive_files(directory):
+                scanned += 1
+                for message in iter_messages(path):
+                    user_hit = needle in message.user.casefold()
+                    text_hit = needle in message.text.casefold()
+                    if (scope == 0 and (user_hit or text_hit)) or (scope == 1 and text_hit) or (scope == 2 and user_hit):
+                        found.append((message, path))
+                        if len(found) >= limit:
+                            break
+                if len(found) >= limit:
+                    break
+            return found, scanned
+
+        self._task = TaskRunner(scan)
+        self._task.signals.finished.connect(self._search_done)
+        self._task.signals.failed.connect(self._search_failed)
+        QThreadPool.globalInstance().start(self._task)
+
+    def _search_done(self, result):
+        found, scanned = result
         for message, path in found:
             row = self.table.rowCount()
             self.table.insertRow(row)
@@ -189,6 +220,12 @@ class SearchPage(Page):
                 self.table.setItem(row, col, item)
         self.status.setText(f"Найдено: {len(found):,} · просмотрено файлов: {scanned:,}".replace(",", " "))
         self.search_btn.setEnabled(True)
+        self._task = None
+
+    def _search_failed(self, error):
+        self.status.setText(f"Ошибка поиска: {error}")
+        self.search_btn.setEnabled(True)
+        self._task = None
 
     def open_result(self, row, _column):
         item = self.table.item(row, 3)
@@ -519,11 +556,11 @@ class ArchivePage(Page):
                 size = path.stat().st_size
                 total += size
                 empty += size == 0
-                messages += sum(1 for _ in iter_messages(path))
+
             except OSError:
                 continue
-        values = (str(len(files)), human_size(total), f"{messages:,}".replace(",", " "), str(empty))
-        hints = ("Текстовых записей", "На диске", "Распознанных сообщений", "Требуют внимания" if empty else "Нет пустых файлов")
+        values = (str(len(files)), human_size(total), "—", str(empty))
+        hints = ("Текстовых записей", "На диске", "Посчитается при проверке", "Требуют внимания" if empty else "Нет пустых файлов")
         for (value, hint), v, h in zip(self.metrics, values, hints):
             value.setText(v)
             hint.setText(h)
@@ -536,26 +573,49 @@ class ArchivePage(Page):
 
     def check(self):
         files = archive_files(self.owner._recordings_dir())
-        self.result.clear()
-        self.result.appendPlainText(f"Проверка {len(files)} файлов…")
-        issues = 0
-        for path in files:
-            try:
-                digest = hashlib.sha256()
-                with path.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                parsed = sum(1 for _ in iter_messages(path))
-                size = path.stat().st_size
-                if not size or not parsed:
+        self.check_btn.setEnabled(False)
+        self.result.setPlainText(f"Проверка {len(files)} файлов в фоновом режиме…")
+
+        def inspect():
+            lines = []
+            issues = 0
+            messages_total = 0
+            for path in files:
+                try:
+                    digest = hashlib.sha256()
+                    with path.open("rb") as stream:
+                        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                            digest.update(chunk)
+                    parsed = sum(1 for _ in iter_messages(path))
+                    messages_total += parsed
+                    size = path.stat().st_size
+                    if not size or not parsed:
+                        issues += 1
+                        lines.append(f"⚠ {path.name}: размер {size} Б, распознано сообщений: {parsed}")
+                    else:
+                        lines.append(f"✓ {path.name}: SHA256 {digest.hexdigest()[:16]}… · {parsed} сообщений")
+                except OSError as exc:
                     issues += 1
-                    self.result.appendPlainText(f"⚠ {path.name}: размер {size} Б, распознано сообщений: {parsed}")
-                else:
-                    self.result.appendPlainText(f"✓ {path.name}: SHA256 {digest.hexdigest()[:16]}… · {parsed} сообщений")
-            except OSError as exc:
-                issues += 1
-                self.result.appendPlainText(f"✕ {path.name}: {exc}")
-        self.result.appendPlainText(f"\nГотово. Проблемных файлов: {issues}. Файлы не изменялись.")
+                    lines.append(f"✕ {path.name}: {exc}")
+            return lines, issues, messages_total
+
+        self._check_task = TaskRunner(inspect)
+        self._check_task.signals.finished.connect(self._check_done)
+        self._check_task.signals.failed.connect(self._check_failed)
+        QThreadPool.globalInstance().start(self._check_task)
+
+    def _check_done(self, result):
+        lines, issues, messages_total = result
+        self.result.setPlainText("\n".join(lines) + f"\n\nГотово. Сообщений: {messages_total:,}. Проблемных файлов: {issues}. Файлы не изменялись.".replace(",", " "))
+        self.metrics[2][0].setText(f"{messages_total:,}".replace(",", " "))
+        self.metrics[2][1].setText("Распознанных сообщений")
+        self.check_btn.setEnabled(True)
+        self._check_task = None
+
+    def _check_failed(self, error):
+        self.result.setPlainText(f"Проверка не завершена: {error}")
+        self.check_btn.setEnabled(True)
+        self._check_task = None
 
 
 class EventsPage(Page):
@@ -799,27 +859,46 @@ class ExportPage(Page):
             if value and not re.fullmatch(r"\d{2}:\d{2}:\d{2}", value):
                 QMessageBox.information(self, "Временной диапазон", "Используй формат ЧЧ:ММ:СС.")
                 return
-        messages = [m for m in iter_messages(path)
-                    if (not start_time or m.stamp.strftime("%H:%M:%S") >= start_time)
-                    and (not end_time or m.stamp.strftime("%H:%M:%S") <= end_time)]
+        def selected_messages():
+            for message in iter_messages(path):
+                clock = message.stamp.strftime("%H:%M:%S")
+                if start_time and end_time and start_time > end_time:
+                    matches = clock >= start_time or clock <= end_time
+                else:
+                    matches = (not start_time or clock >= start_time) and (not end_time or clock <= end_time)
+                if matches:
+                    yield message
+        count = 0
         try:
             if kind == "txt":
-                Path(target).write_text("\n".join(
-                    f"[{m.stamp:%Y-%m-%d %H:%M:%S}] {m.user}: {m.text}" for m in messages
-                ) + ("\n" if messages else ""), encoding="utf-8")
+                with open(target, "w", encoding="utf-8") as stream:
+                    for message in selected_messages():
+                        stream.write(f"[{message.stamp:%Y-%m-%d %H:%M:%S}] {message.user}: {message.text}\\n")
+                        count += 1
             elif kind == "csv":
                 with open(target, "w", newline="", encoding="utf-8-sig") as stream:
                     writer = csv.writer(stream)
                     writer.writerow(["timestamp", "user", "message"])
-                    writer.writerows((m.stamp.isoformat(sep=" "), m.user, m.text) for m in messages)
+                    for message in selected_messages():
+                        writer.writerow((message.stamp.isoformat(sep=" "), message.user, message.text))
+                        count += 1
             else:
-                Path(target).write_text(json.dumps(
-                    [{"timestamp": m.stamp.isoformat(sep=" "), "user": m.user, "message": m.text}
-                     for m in messages], ensure_ascii=False, indent=2), encoding="utf-8")
+                with open(target, "w", encoding="utf-8") as stream:
+                    stream.write("[\\n")
+                    first = True
+                    for message in selected_messages():
+                        if not first:
+                            stream.write(",\\n")
+                        json.dump({"timestamp": message.stamp.isoformat(sep=" "),
+                                   "user": message.user, "message": message.text},
+                                  stream, ensure_ascii=False)
+                        first = False
+                        count += 1
+                    stream.write("\\n]\\n")
         except OSError as exc:
             QMessageBox.critical(self, "Экспорт", f"Не удалось сохранить файл:\n{exc}")
             return
-        self.status.setText(f"Экспортировано {len(messages):,} сообщений → {target}".replace(",", " "))
+        self.status.setText(f"Экспортировано {count:,} сообщений → {target}".replace(",", " "))
 
 
 class WorkspacePages:
