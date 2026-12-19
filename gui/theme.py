@@ -166,9 +166,16 @@ QLabel[state="stopped"] { background: $surface_alt; color: $muted; }
 QLabel[state="rec"] { background: $danger_soft; color: $danger; }
 
 QTabWidget::pane { border: 1px solid $border; border-radius: 10px; background: $surface; top: -1px; }
-QTabBar::tab { background: transparent; padding: 7px 14px; border: none; color: $muted; margin-right: 2px; }
-QTabBar::tab:selected { color: $text; border-bottom: 2px solid $accent; }
-QTabBar::tab:hover { color: $text; }
+QTabBar::base { border: none; }
+QTabBar::tab {
+    background: transparent; color: $muted; border: 1px solid transparent;
+    border-radius: 8px; padding: 8px 15px; margin: 2px 3px;
+}
+QTabBar::tab:selected {
+    color: $accent; background: $accent_soft; border-color: transparent;
+    border-bottom: 2px solid $accent; font-weight: 600;
+}
+QTabBar::tab:hover:!selected { color: $text; background: $surface_alt; }
 
 /* Внутренняя навигация аналитики */
 QFrame#StatsHero {
@@ -184,13 +191,20 @@ QFrame#StatsMetric:hover { background: $surface_alt; border-color: $accent; }
 QLabel#StatsMetricCaption { color: $muted; font-size: 8pt; font-weight: 700; letter-spacing: 0.6px; }
 QLabel#StatsMetricValue { font-size: 21pt; font-weight: 700; }
 QFrame#StatsSurface { background: $surface; border: 1px solid $border; border-radius: 13px; }
-QTabWidget#StatsTabs::pane { border: none; background: transparent; top: 0; }
-QTabWidget#StatsTabs QTabBar::tab {
-    padding: 9px 17px; margin-right: 5px; border-radius: 8px 8px 0 0;
-    border-bottom: 2px solid transparent; font-weight: 600;
+QTabWidget#StatsTabs::pane, QTabWidget#SettingsTabs::pane {
+    border: none; background: transparent; top: 0;
 }
-QTabWidget#StatsTabs QTabBar::tab:selected {
-    color: $accent; background: $accent_soft; border-bottom: 2px solid $accent;
+QTabWidget#StatsTabs QTabBar::tab, QTabWidget#SettingsTabs QTabBar::tab {
+    padding: 8px 16px; margin: 2px 4px; border-radius: 8px;
+    border: 1px solid transparent; border-bottom: 2px solid transparent;
+    font-weight: 550;
+}
+QTabWidget#StatsTabs QTabBar::tab:selected, QTabWidget#SettingsTabs QTabBar::tab:selected {
+    color: $accent; background: $accent_soft; border-color: transparent;
+    border-bottom: 2px solid $accent; font-weight: 650;
+}
+QTabWidget#StatsTabs QTabBar::tab:hover:!selected, QTabWidget#SettingsTabs QTabBar::tab:hover:!selected {
+    color: $text; background: $surface_alt;
 }
 QTreeWidget#StatsTable { background: $log_bg; border: 1px solid $border; border-radius: 9px; }
 
