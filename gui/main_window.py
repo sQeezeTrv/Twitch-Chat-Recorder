@@ -12,6 +12,7 @@ from .dashboard import Dashboard
 from .stream_stats import StreamStatsPanel
 from .viewer_lookup import ViewerLookupPanel
 from .moments import MomentsPanel
+from .workspace_pages import WorkspacePages
 from .controllers.bot_controller import BotControlMixin
 from .controllers.tray_controller import TrayMixin
 
@@ -140,6 +141,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.content_stack.addWidget(self.stats_panel)
         self.content_stack.addWidget(self.viewer_panel)
         self.content_stack.addWidget(self.moments_panel)
+        self.workspace = WorkspacePages(self)
+        for page in self.workspace.pages.values():
+            self.content_stack.addWidget(page)
         self.content_stack.addWidget(self.settings_panel)
         self.content_stack.setCurrentWidget(self.dashboard)
 
@@ -198,6 +202,15 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.stats_btn = nav_button("▥", "Статистика", "Статистика Twitch-эфиров", self.show_statistics)
         self.viewer_btn = nav_button("◎", "Зрители", "Публичные профили и сообщения из архива", self.show_viewers)
         self.moments_btn = nav_button("◆", "Моменты", "Личные маркеры интересных моментов", self.show_moments)
+        layout.addSpacing(8)
+        self.search_btn = nav_button("⌕", "Поиск", "Поиск по всему архиву", lambda: self.show_workspace("search"))
+        self.reports_btn = nav_button("▤", "Отчёты", "Аналитика отдельных записей", lambda: self.show_workspace("reports"))
+        self.replay_btn = nav_button("▷", "Повтор", "Воспроизведение записанного чата", lambda: self.show_workspace("replay"))
+        self.compare_btn = nav_button("⇄", "Сравнение", "Сравнение двух записей", lambda: self.show_workspace("compare"))
+        self.archive_btn = nav_button("▣", "Архив", "Размер и целостность записей", lambda: self.show_workspace("archive"))
+        self.events_btn = nav_button("◇", "События", "Личные заметки к записям", lambda: self.show_workspace("events"))
+        self.monitor_btn = nav_button("◉", "Мониторинг", "Состояние бота и записи", lambda: self.show_workspace("monitor"))
+        self.export_btn = nav_button("⇩", "Экспорт", "Экспорт записей в TXT, CSV и JSON", lambda: self.show_workspace("export"))
         layout.addSpacing(8)
         self.settings_btn = nav_button(
             "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
@@ -336,6 +349,21 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         target = Path(path)
         if target.is_file():
             self.rec_panel.read_path(target)
+            self.show_recordings()
+            self._show_window()
+
+    def show_workspace(self, key: str) -> None:
+        button = getattr(self, f"{key}_btn", None)
+        if button is not None:
+            button.setChecked(True)
+        page = self.workspace.pages.get(key)
+        if page is not None:
+            self.content_stack.setCurrentWidget(page)
+            self.workspace.refresh(key)
+
+    def open_workspace_recording(self, path: Path) -> None:
+        if path.is_file():
+            self.rec_panel.read_path(path)
             self.show_recordings()
             self._show_window()
 
