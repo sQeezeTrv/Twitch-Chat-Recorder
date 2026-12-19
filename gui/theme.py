@@ -249,7 +249,35 @@ QMenu::item:selected { background: $accent_soft; }
 QMenu::item:disabled { color: $muted; }
 QMenu::separator { height: 1px; background: $border; margin: 4px 6px; }
 QStatusBar { background: $surface; border-top: 1px solid $border; color: $muted; }
-QToolTip { background: $surface; color: $text; border: 1px solid $border; padding: 4px; }
+QToolTip { background: $surface; color: $text; border: 1px solid $border; padding: 6px 9px; border-radius: 7px; }
+
+/* Визуальная система: чёткие контуры, более спокойные поверхности и ясная иерархия. */
+QFrame#Card[dashboardCard="true"] {
+    background: $surface;
+    border: 1px solid $border;
+    border-top: 2px solid $accent_soft;
+    border-radius: 13px;
+}
+QFrame#Card[dashboardCard="true"]:hover {
+    background: $surface_alt;
+    border: 1px solid $accent;
+    border-top: 2px solid $accent;
+}
+QFrame#DashboardHero { border-radius: 18px; }
+QLabel#DashboardTitle { letter-spacing: -0.4px; }
+QLabel#DashboardValue { font-size: 19pt; font-weight: 750; }
+QLabel#DashboardHint { color: $muted; }
+QLabel#DashboardAuth { padding: 7px 9px; background: $surface_alt; border: 1px solid $border; border-radius: 8px; }
+QLabel#DashboardRecent { padding: 8px 10px; background: $log_bg; border: 1px solid $border; border-radius: 9px; }
+QPushButton { min-height: 18px; }
+QPushButton[kind="primary"] { border-radius: 9px; }
+QPushButton[kind="danger"] { border-radius: 9px; }
+QToolButton#NavButton { min-height: 20px; }
+QTreeWidget::item:selected { background: $accent_soft; color: $text; }
+QTreeWidget::item:hover { background: $surface_alt; }
+QLineEdit, QSpinBox, QComboBox { min-height: 22px; border-radius: 8px; }
+QTabBar::tab { padding: 8px 15px; }
+QStatusBar { padding: 3px 8px; }
 """)
 
 
