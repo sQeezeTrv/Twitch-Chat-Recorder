@@ -73,6 +73,9 @@ class LogPanel(QWidget):
         elif level >= logging.WARNING:
             self._warn += 1
         self._update_counter()
+        if self._render_timer.isActive():
+            self._render_pending.append((level, text))
+            return
         if not self._matches(level, text):
             return
 
