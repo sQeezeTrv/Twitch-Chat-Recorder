@@ -4,7 +4,7 @@ import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .theme_editor import ThemeEditorPage
 from .theme_manager import BUILTIN_PRESETS, DEFAULT_THEME_BY_MODE, PRESET_MODE, validate_theme
-from .animations import AnimatedStack
+from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
 from .workers import run_in_thread, lookup_logins, fetch_stream_info, scan_chat_statistics, fetch_follower_info
 from .helpers import open_path, reveal_in_explorer, muted_label
@@ -760,11 +760,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
                 timer.start()
 
     def apply_theme(self, animate: bool = False) -> None:
-        # Applying a global Qt stylesheet already triggers a synchronous widget
-        # repolish. Capturing and animating a full-window snapshot made that work
-        # noticeably heavier, so theme changes now apply directly without a
-        # full-window crossfade. Keep the argument for existing callers.
         name = self._effective_theme()
+        # Capture the old appearance before the stylesheet changes; the overlay
+        # fades while large text views finish their incremental theme redraw.
+        snapshot = self.grab() if animate and self.isVisible() else None
         mode = self._effective_mode()
         if name == "custom":
             new_tokens = dict(self._theme_custom_tokens[mode] or THEMES[mode])
@@ -794,6 +793,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         editor = getattr(self, "theme_editor_page", None)
         if editor is not None:
             editor.sync_theme_from_owner()
+        if snapshot is not None:
+            animate_widget_snapshot(self, snapshot, 520)
 
     def set_theme_mode(self, mode: str) -> None:
         if mode not in ("dark", "light", "system"):
