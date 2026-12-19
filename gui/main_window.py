@@ -694,7 +694,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         # Scale every explicit QSS font size as well as the root widget font.
         font_scale = font_size / 10.0
         stylesheet = re.sub(
-            r"(font-size:\\s*)([0-9]+(?:\\.[0-9]+)?)(pt)",
+            r"(font-size:\s*)([0-9]+(?:\.[0-9]+)?)(pt)",
             lambda match: f"{match.group(1)}{float(match.group(2)) * font_scale:.2f}{match.group(3)}",
             stylesheet,
         )
