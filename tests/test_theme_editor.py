@@ -15,14 +15,14 @@ class ThemeEditorOwner:
     def __init__(self):
         self._tokens = dict(THEMES["dark"])
         self._theme_preferences = {
-            "font_family": "", "font_size": 10, "glass": False,
-            "glass_opacity": 82, "corner_radius": 12, "density": 6,
+            "font_family": "", "font_size": 10,
+            "corner_radius": 12, "density": 6,
             "background_image": "", "background_opacity": 45,
         }
         self.previews = []
 
-    def preview_theme_editor(self, tokens, preferences):
-        self.previews.append((dict(tokens), dict(preferences)))
+    def preview_theme_editor(self, tokens, preferences, animate=False):
+        self.previews.append((dict(tokens), dict(preferences), animate))
 
 
 class ThemeEditorTests(unittest.TestCase):
@@ -39,6 +39,9 @@ class ThemeEditorTests(unittest.TestCase):
         self.assertGreaterEqual(page.profile_combo.count(), 1)
         self.assertEqual(page._preview_timer.interval(), 160)
         self.assertGreaterEqual(len(page.findChildren(QFrame)), 1)
+        self.assertFalse(hasattr(page, "glass_enabled"))
+        self.assertNotIn("glass", page._read_preferences())
+        self.assertNotIn("glass_opacity", page._read_preferences())
         page.close()
 
     def test_rainbow_preset_updates_live_preview(self):
@@ -51,6 +54,7 @@ class ThemeEditorTests(unittest.TestCase):
         page._flush_preview()
         self.assertTrue(owner.previews)
         self.assertEqual(owner.previews[-1][0], page.theme_tokens)
+        self.assertTrue(owner.previews[-1][2], "palette changes should request a crossfade")
         page.close()
 
 
