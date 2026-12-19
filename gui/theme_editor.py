@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox, QColorDialog, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
-    QWidget,
+    QWidget, QInputDialog,
 )
 
 from ._common import *
@@ -35,13 +35,15 @@ class ThemeEditorDialog(QDialog):
         self._initial = validate_theme(initial_tokens)
         self.theme_tokens = dict(self._initial)
         self._buttons = {}
+        self._settings = QSettings(ORG_NAME, "gui")
+        self._profiles = self._read_profiles()
         root = QVBoxLayout(self)
         root.addWidget(QLabel("Выбери готовую тему или настрой отдельные цвета. Изменения видны сразу."))
 
         preset_row = QHBoxLayout()
         preset_row.addWidget(QLabel("Пресет"))
         self.preset = QComboBox()
-        self.preset.addItems(BUILTIN_PRESETS.keys())
+        self._refresh_preset_list()
         preset_row.addWidget(self.preset, 1)
         root.addLayout(preset_row)
         self.preset.currentTextChanged.connect(self._load_preset)
@@ -64,6 +66,12 @@ class ThemeEditorDialog(QDialog):
         export_btn = QPushButton("Экспорт JSON")
         import_btn.clicked.connect(self._import_json)
         export_btn.clicked.connect(self._export_json)
+        save_profile_btn = QPushButton("Сохранить профиль")
+        delete_profile_btn = QPushButton("Удалить профиль")
+        save_profile_btn.clicked.connect(self._save_profile)
+        delete_profile_btn.clicked.connect(self._delete_profile)
+        actions.addWidget(save_profile_btn)
+        actions.addWidget(delete_profile_btn)
         actions.addWidget(import_btn)
         actions.addWidget(export_btn)
         root.addLayout(actions)
@@ -76,10 +84,69 @@ class ThemeEditorDialog(QDialog):
         root.addWidget(buttons)
         self._refresh()
 
+    def _read_profiles(self) -> dict:
+        try:
+            raw = self._settings.value("theme_profiles", "{}")
+            parsed = json.loads(str(raw)) if raw else {}
+            if not isinstance(parsed, dict):
+                return {}
+            profiles = {}
+            for name, tokens in parsed.items():
+                try:
+                    profiles[str(name)] = validate_theme(tokens)
+                except ValueError:
+                    continue
+            return profiles
+        except (ValueError, TypeError):
+            return {}
+
+    def _refresh_preset_list(self, selected: str | None = None) -> None:
+        self.preset.blockSignals(True)
+        self.preset.clear()
+        self.preset.addItems(BUILTIN_PRESETS.keys())
+        if self._profiles:
+            self.preset.insertSeparator(self.preset.count())
+            for name in sorted(self._profiles):
+                self.preset.addItem(name)
+        if selected:
+            index = self.preset.findText(selected)
+            if index >= 0:
+                self.preset.setCurrentIndex(index)
+        self.preset.blockSignals(False)
+
     def _load_preset(self, name: str) -> None:
         if name in BUILTIN_PRESETS:
             self.theme_tokens = dict(BUILTIN_PRESETS[name])
-            self._refresh(preview=True)
+        elif name in self._profiles:
+            self.theme_tokens = dict(self._profiles[name])
+        else:
+            return
+        self._refresh(preview=True)
+
+    def _save_profile(self) -> None:
+        name, accepted = QInputDialog.getText(self, "Сохранить профиль", "Название темы:")
+        name = name.strip()
+        if not accepted or not name:
+            return
+        if name in BUILTIN_PRESETS:
+            QMessageBox.information(self, "Название занято", "Это имя зарезервировано для встроенной темы.")
+            return
+        self._profiles[name] = validate_theme(self.theme_tokens)
+        self._settings.setValue("theme_profiles", json.dumps(self._profiles, ensure_ascii=False))
+        self._refresh_preset_list(name)
+
+    def _delete_profile(self) -> None:
+        name = self.preset.currentText()
+        if name not in self._profiles:
+            QMessageBox.information(self, "Удаление профиля", "Выбери пользовательский профиль темы.")
+            return
+        answer = QMessageBox.question(self, "Удалить профиль", f"Удалить тему «{name}»?")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._profiles.pop(name, None)
+        self._settings.setValue("theme_profiles", json.dumps(self._profiles, ensure_ascii=False))
+        self._refresh_preset_list()
+        self._refresh(preview=True)
 
     def _choose_color(self, key: str) -> None:
         color = QColorDialog.getColor(QColor(self.theme_tokens[key]), self, LABELS.get(key, key))
