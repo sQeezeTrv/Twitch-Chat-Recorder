@@ -1,4 +1,5 @@
 from ._common import *
+from PySide6.QtWidgets import QDialog
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .theme_editor import ThemeEditorDialog
@@ -707,7 +708,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.rec_panel.set_tokens(self._tokens)
         self.dashboard.set_tokens(self._tokens)
         self.ambient_background.update()
-        self.theme_switch.setCheckedAnimated(name == "dark")
+        self.theme_switch.setCheckedAnimated(
+            name == "dark" or (name == "custom" and palette_is_dark(app.palette()))
+        )
         self.theme_switch.setToolTip(
             "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
         )
