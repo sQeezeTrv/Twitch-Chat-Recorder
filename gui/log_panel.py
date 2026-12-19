@@ -54,6 +54,7 @@ class LogPanel(QWidget):
         self._render_pending = []
         self._render_index = 0
         self._render_cursor = None
+        self._theme_dirty = False
 
         self._search_timer = QTimer(self, singleShot=True, interval=200)
         self._search_timer.timeout.connect(self.rerender)
@@ -93,14 +94,26 @@ class LogPanel(QWidget):
     def clear(self) -> None:
         self._entries.clear()
         self._warn = self._err = 0
+        self._render_timer.stop()
+        self._render_pending = []
+        self._render_cursor = None
         self.view.clear()
         self._update_counter()
 
     def set_tokens(self, tokens: dict) -> None:
         self._t = tokens
-        # Rebuild the rich-text log incrementally; large logs must not block
-        # the GUI thread during a theme switch.
-        self.rerender()
+        # Hidden pages can wait until first display; visible logs are rebuilt
+        # incrementally so theme changes do not monopolize the GUI thread.
+        self._theme_dirty = True
+        if self.isVisible():
+            self._theme_dirty = False
+            self.rerender()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._theme_dirty:
+            self._theme_dirty = False
+            self.rerender()
 
     def focus_search(self) -> None:
         self.search.setFocus()
@@ -138,6 +151,7 @@ class LogPanel(QWidget):
         return f'{prefix}<span style="color:{color};{weight}white-space:pre-wrap">{body}</span>'
 
     def rerender(self) -> None:
+        self._theme_dirty = False
         self._render_timer.stop()
         self._render_pending = list(self._entries)
         self._render_index = 0
