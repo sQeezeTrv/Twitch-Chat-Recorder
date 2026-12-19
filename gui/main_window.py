@@ -740,17 +740,21 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         # The snapshot then fades away, masking the abrupt widget repolish.
         snapshot = self.grab() if animate and self.isVisible() else None
 
-        self._tokens = (
+        new_tokens = (
             dict(self._custom_theme_tokens)
             if name == "custom" and self._custom_theme_tokens
             else THEMES[name]
         )
+        tokens_changed = new_tokens != self._tokens
+        self._tokens = new_tokens
         app = QApplication.instance()
-        app.setPalette(make_palette(self._tokens))
+        if tokens_changed:
+            app.setPalette(make_palette(self._tokens))
         self._apply_scaled_stylesheet(name)
-        self.log_panel.set_tokens(self._tokens)
-        self.rec_panel.set_tokens(self._tokens)
-        self.dashboard.set_tokens(self._tokens)
+        if tokens_changed:
+            self.log_panel.set_tokens(self._tokens)
+            self.rec_panel.set_tokens(self._tokens)
+            self.dashboard.set_tokens(self._tokens)
         self.ambient_background.set_background_image(
             self._theme_preferences.get("background_image", ""),
             self._theme_preferences.get("background_opacity", 45),
@@ -779,7 +783,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             return
         app = QApplication.instance()
         app.setPalette(make_palette(self._tokens))
-        self._last_style_theme = None
         self._apply_scaled_stylesheet("preview")
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
@@ -795,7 +798,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._custom_theme_tokens = validate_theme(tokens)
         self._theme_mode = "custom"
         self._theme_preferences = dict(preferences)
-        self._last_style_theme = None
         self.apply_theme(animate=animate)
 
     def save_theme_editor(self, tokens: dict, preferences: dict) -> None:
