@@ -39,6 +39,7 @@ class ThemeEditorPage(QWidget):
         self._color_buttons = {}
         self._last_preview_tokens = dict(self.theme_tokens)
         self._active_preset_name = None
+        self._theme_context = None
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
         self._preview_timer.setInterval(160)
@@ -59,6 +60,19 @@ class ThemeEditorPage(QWidget):
         root.addWidget(self.tabs, 1)
         self._build_presets_tab()
         self._build_editor_tab()
+
+    def sync_theme_from_owner(self):
+        """Refresh editor swatches when the active app theme changes externally."""
+        mode = self.owner._effective_mode()
+        name = self.owner._effective_theme()
+        context = (mode, name)
+        if context == self._theme_context:
+            return
+        self._theme_context = context
+        self.theme_tokens = validate_theme(self.owner._tokens)
+        self._last_preview_tokens = dict(self.theme_tokens)
+        self._active_preset_name = name if name in BUILTIN_PRESETS else None
+        self._refresh_colors()
 
     def _build_presets_tab(self):
         page = QWidget()
