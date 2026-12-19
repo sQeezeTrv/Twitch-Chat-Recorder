@@ -845,8 +845,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self, tokens: dict, preferences: dict, preset_name: str | None = None,
     ) -> None:
         import json
-        mode = self._effective_mode()
         self.preview_theme_editor(tokens, preferences, preset_name=preset_name)
+        mode = self._effective_mode()
         self.qs.setValue("theme", self._theme_mode)
         self.qs.setValue(f"theme_{mode}_name", self._theme_selections[mode])
         if self._theme_selections[mode] == "custom":
@@ -884,9 +884,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.apply_theme(animate=True)
 
     def toggle_theme(self) -> None:
-        current = self._effective_theme()
-        is_dark = palette_is_dark(QApplication.instance().palette()) if current == "custom" else current == "dark"
-        self.set_theme_mode("light" if is_dark else "dark")
+        self.set_theme_mode("light" if self._effective_mode() == "dark" else "dark")
 
     def use_system_theme(self) -> None:
         """Вернуться к автоматическому следованию цветовой схеме ОС."""
