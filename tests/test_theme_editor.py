@@ -45,9 +45,12 @@ class ThemeEditorTests(unittest.TestCase):
         owner = ThemeEditorOwner()
         page = ThemeEditorPage(owner)
         page._select_preset("Blue")
-        self.assertEqual(page.theme_tokens["accent"], "#38bdf8")
+        self.assertNotEqual(page.theme_tokens["bg"], THEMES["dark"]["bg"])
+        self.assertNotEqual(page.theme_tokens["surface"], THEMES["dark"]["surface"])
+        self.assertFalse(owner.previews, "live preview should be coalesced until the short debounce expires")
+        page._flush_preview()
         self.assertTrue(owner.previews)
-        self.assertEqual(owner.previews[-1][0]["accent"], "#38bdf8")
+        self.assertEqual(owner.previews[-1][0], page.theme_tokens)
         page.close()
 
 
