@@ -708,11 +708,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.rec_panel.set_tokens(self._tokens)
         self.dashboard.set_tokens(self._tokens)
         self.ambient_background.update()
-        self.theme_switch.setCheckedAnimated(
-            name == "dark" or (name == "custom" and palette_is_dark(app.palette()))
-        )
+        theme_is_dark = name == "dark" or (name == "custom" and palette_is_dark(app.palette()))
+        self.theme_switch.setCheckedAnimated(theme_is_dark)
         self.theme_switch.setToolTip(
-            "Тёмная тема включена" if name == "dark" else "Светлая тема включена"
+            "Тёмная тема включена" if theme_is_dark else "Светлая тема включена"
         )
         self._applied_theme = name
 
