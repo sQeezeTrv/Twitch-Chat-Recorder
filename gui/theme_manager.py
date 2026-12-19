@@ -108,7 +108,10 @@ for _name, _hue in RAINBOW_HUES.items():
         continue
     DARK_PRESETS[_name] = _rainbow_theme(_hue)
 
-LIGHT_PRESETS = {"Clean Light": dict(THEMES["light"])}
+LIGHT_PRESETS = {
+    "Clean Light": dict(THEMES["light"]),
+    "Midnight Purple Light": _rainbow_theme(0.78, light=True),
+}
 for _name, _hue in RAINBOW_HUES.items():
     LIGHT_PRESETS[f"{_name} Light"] = _rainbow_theme(_hue, light=True)
 
