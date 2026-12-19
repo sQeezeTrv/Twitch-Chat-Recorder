@@ -10,7 +10,10 @@ from unittest.mock import patch
 from pathlib import Path
 
 from gui.external_editors import _desktop_argv, _desktop_entry
-from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
+from PySide6.QtWidgets import QApplication, QTabWidget, QWidget, QTreeWidget
+from gui.log_panel import LogPanel
+from gui.recordings_panel import RecordingsPanel
+from gui.theme import THEMES
 
 from gui.chat_metadata import ChatMeta
 from gui.settings_panel import build_settings_panel
@@ -153,6 +156,30 @@ class GuiStructureTests(unittest.TestCase):
         self.assertEqual(len(panel.chart._samples), 3)
         self.assertEqual(panel.chart._samples[1][1], 9)
         panel.deleteLater()
+
+    def test_log_theme_rerender_is_batched(self):
+        panel = LogPanel()
+        for index in range(260):
+            panel.append(20, f"message {index}")
+        panel.set_tokens(THEMES["dark"])
+        self.assertTrue(panel._render_timer.isActive())
+        self.assertEqual(panel.view.toPlainText(), "")
+        while panel._render_timer.isActive():
+            panel._render_batch()
+        rendered = panel.view.toPlainText()
+        self.assertIn("message 0", rendered)
+        self.assertIn("message 259", rendered)
+        panel.deleteLater()
+
+    def test_recordings_theme_update_does_not_rescan_archive(self):
+        owner = SimpleNamespace(
+            _t={}, reader=SimpleNamespace(set_tokens=lambda tokens: None),
+            _windows=[], tree=QTreeWidget(), _active=set(),
+        )
+        with patch.object(RecordingsPanel, "refresh") as refresh:
+            RecordingsPanel.set_tokens(owner, THEMES["dark"])
+        refresh.assert_not_called()
+        owner.tree.deleteLater()
 
     def test_main_window_uses_control_mixins(self):
         self.assertTrue(issubclass(MainWindow, BotControlMixin))
