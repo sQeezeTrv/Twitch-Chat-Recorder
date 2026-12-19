@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QDialog
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .theme_editor import ThemeEditorDialog
-from .theme_manager import BUILTIN_PRESETS, validate_theme, theme_contrast_report
+from .theme_manager import validate_theme
 from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
 from .workers import run_in_thread, lookup_logins, fetch_stream_info, scan_chat_statistics, fetch_follower_info
