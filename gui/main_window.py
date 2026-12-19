@@ -791,6 +791,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             "Тёмная тема включена" if theme_is_dark else "Светлая тема включена"
         )
         self._applied_theme = name
+        editor = getattr(self, "theme_editor_page", None)
+        if editor is not None:
+            editor.sync_theme_from_owner()
 
         if snapshot is not None:
             animate_widget_snapshot(self, snapshot, 520)
