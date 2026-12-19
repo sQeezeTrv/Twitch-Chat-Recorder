@@ -21,8 +21,8 @@ class ThemeEditorOwner:
         }
         self.previews = []
 
-    def preview_theme_editor(self, tokens, preferences, animate=False):
-        self.previews.append((dict(tokens), dict(preferences), animate))
+    def preview_theme_editor(self, tokens, preferences, animate=False, preset_name=None):
+        self.previews.append((dict(tokens), dict(preferences), animate, preset_name))
 
 
 class ThemeEditorTests(unittest.TestCase):
@@ -55,6 +55,7 @@ class ThemeEditorTests(unittest.TestCase):
         self.assertTrue(owner.previews)
         self.assertEqual(owner.previews[-1][0], page.theme_tokens)
         self.assertTrue(owner.previews[-1][2], "palette changes should request a crossfade")
+        self.assertEqual(owner.previews[-1][3], "Blue")
         page.close()
 
 
