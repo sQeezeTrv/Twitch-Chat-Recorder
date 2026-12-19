@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QDialog
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .theme_editor import ThemeEditorPage
-from .theme_manager import BUILTIN_PRESETS, DEFAULT_THEME_BY_MODE, validate_theme
+from .theme_manager import BUILTIN_PRESETS, DEFAULT_THEME_BY_MODE, PRESET_MODE, validate_theme
 from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
 from .workers import run_in_thread, lookup_logins, fetch_stream_info, scan_chat_statistics, fetch_follower_info
@@ -828,6 +828,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         mode = self._effective_mode()
         clean_tokens = validate_theme(tokens)
         if preset_name in BUILTIN_PRESETS:
+            mode = PRESET_MODE[preset_name]
+            self._theme_mode = mode
+            self.qs.setValue("theme", mode)
             self._theme_selections[mode] = preset_name
             self._theme_custom_tokens[mode] = None
             self.qs.setValue(f"theme_{mode}_name", preset_name)
