@@ -53,6 +53,7 @@ else:
 ENV_PATH = CONFIG_DIR / ".env"
 DB_PATH = DATA_DIR / "tokens.db"
 CONTROL_DIR = STATE_DIR / "control"
+AUTH_CONTROL_DIR = STATE_DIR / "auth_control"
 CRASH_PATH = STATE_DIR / "crash.log"
 LEGACY_BASE_DIR = (
     Path(os.environ["APPIMAGE"]).resolve().parent
@@ -64,7 +65,7 @@ LEGACY_DB_PATH = LEGACY_BASE_DIR / "tokens.db"
 
 
 def ensure_storage_dirs() -> None:
-    for directory in (CONFIG_DIR, DATA_DIR, STATE_DIR, CONTROL_DIR):
+    for directory in (CONFIG_DIR, DATA_DIR, STATE_DIR, CONTROL_DIR, AUTH_CONTROL_DIR):
         directory.mkdir(parents=True, exist_ok=True)
 
     # One-time, non-destructive migration from older portable builds.
