@@ -101,6 +101,7 @@ RAINBOW_HUES = {
 DARK_PRESETS = {
     "Midnight Purple": dict(THEMES["dark"]),
     "Deep Ocean": _rainbow_theme(0.57),
+    "Emerald": _rainbow_theme(0.40),
 }
 for _name, _hue in RAINBOW_HUES.items():
     if _name == "Green":
