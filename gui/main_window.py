@@ -1,6 +1,8 @@
 from ._common import *
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
+from .theme_editor import ThemeEditorDialog
+from .theme_manager import BUILTIN_PRESETS, validate_theme, theme_contrast_report
 from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
 from .workers import run_in_thread, lookup_logins, fetch_stream_info, scan_chat_statistics, fetch_follower_info
@@ -30,6 +32,15 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.autostart = service.Autostart(APP_NAME)
         self._system_dark_fallback = system_dark_fallback
         self._theme_mode = str(self.qs.value("theme", "system"))
+        self._custom_theme_tokens = None
+        stored_custom = self.qs.value("custom_theme_tokens", "")
+        if stored_custom:
+            try:
+                import json
+                self._custom_theme_tokens = validate_theme(json.loads(str(stored_custom)))
+            except (ValueError, TypeError):
+                self._custom_theme_tokens = None
+                self._theme_mode = "system"
         self._tokens = THEMES["light"]
         self._icon_idle = make_app_icon()
         self._icon_rec = make_app_icon(rec=True)
@@ -615,6 +626,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         action(m, "Следовать теме системы", self.use_system_theme)
         action(m, "Переключить тему", self.toggle_theme, "Ctrl+T")
         m.addSeparator()
+        action(m, "Редактор темы…", self.open_theme_editor)
+        m.addSeparator()
         action(m, "Поиск по логу", self._focus_log_search, "Ctrl+F")
         action(m, "Очистить лог", self.log_panel.clear, "Ctrl+L")
         action(m, "Открыть файл лога (bot.log)", self._open_log_file)
@@ -637,6 +650,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
     # ---------- тема ----------
 
     def _effective_theme(self) -> str:
+        if self._theme_mode == "custom" and self._custom_theme_tokens:
+            return "custom"
         if self._theme_mode in THEMES:
             return self._theme_mode
         return "dark" if system_is_dark(self._system_dark_fallback) else "light"
@@ -679,7 +694,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         previous_name = getattr(self, "_applied_theme", None)
         snapshot = self.grab() if previous_name is not None and previous_name != name and self.isVisible() else None
 
-        self._tokens = THEMES[name]
+        self._tokens = (
+            dict(self._custom_theme_tokens)
+            if name == "custom" and self._custom_theme_tokens
+            else THEMES[name]
+        )
         app = QApplication.instance()
         app.setPalette(make_palette(self._tokens))
         self._last_style_theme = None
@@ -702,8 +721,41 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.qs.setValue("theme", mode)
         self.apply_theme()
 
+    def _preview_theme_tokens(self, tokens: dict) -> None:
+        """Apply temporary editor colors without persisting them."""
+        try:
+            self._tokens = validate_theme(tokens)
+        except ValueError:
+            return
+        app = QApplication.instance()
+        app.setPalette(make_palette(self._tokens))
+        self._last_style_theme = None
+        self._apply_scaled_stylesheet("preview")
+        self.log_panel.set_tokens(self._tokens)
+        self.rec_panel.set_tokens(self._tokens)
+        self.dashboard.set_tokens(self._tokens)
+        self.ambient_background.update()
+
+    def open_theme_editor(self) -> None:
+        original_tokens = dict(self._tokens)
+        original_mode = self._theme_mode
+        dialog = ThemeEditorDialog(self, original_tokens, self._preview_theme_tokens)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._custom_theme_tokens = validate_theme(dialog.theme_tokens)
+            import json
+            self.qs.setValue("custom_theme_tokens", json.dumps(self._custom_theme_tokens))
+            self._theme_mode = "custom"
+            self.qs.setValue("theme", "custom")
+            self.apply_theme()
+            self.statusBar().showMessage("Пользовательская тема сохранена", 4000)
+        else:
+            self._theme_mode = original_mode
+            self.apply_theme()
+
     def toggle_theme(self) -> None:
-        self.set_theme_mode("light" if self._effective_theme() == "dark" else "dark")
+        current = self._effective_theme()
+        is_dark = palette_is_dark(QApplication.instance().palette()) if current == "custom" else current == "dark"
+        self.set_theme_mode("light" if is_dark else "dark")
 
     def use_system_theme(self) -> None:
         """Вернуться к автоматическому следованию цветовой схеме ОС."""
