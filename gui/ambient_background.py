@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import time
 
-from PySide6.QtCore import Qt, QTimer, QPointF
+from PySide6.QtCore import Qt, QTimer, QPointF, QSize
 from PySide6.QtGui import QColor, QPainter, QPalette, QRadialGradient, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
@@ -20,6 +20,9 @@ class AmbientBackground(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._phase = 0.0
         self._background_pixmap = QPixmap()
+        self._scaled_background = QPixmap()
+        self._scaled_background_size = QSize()
+        self._background_path = ""
         self._background_opacity = 45
         self._last_tick = time.monotonic()
         self._timer = QTimer(self)
@@ -62,7 +65,12 @@ class AmbientBackground(QWidget):
 
     def set_background_image(self, path: str = "", opacity: int = 45) -> None:
         """Set an optional wallpaper; an empty path restores the animated-only background."""
-        self._background_pixmap = QPixmap(path) if path else QPixmap()
+        path = str(path or "")
+        if path != self._background_path:
+            self._background_path = path
+            self._background_pixmap = QPixmap(path) if path else QPixmap()
+            self._scaled_background = QPixmap()
+            self._scaled_background_size = QSize()
         self._background_opacity = max(0, min(100, int(opacity)))
         self.update()
 
@@ -85,16 +93,18 @@ class AmbientBackground(QWidget):
         radius = max(240.0, min(width, height) * 0.88)
 
         if not self._background_pixmap.isNull() and self._background_opacity:
-            scaled = self._background_pixmap.scaled(
-                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
+            if self._scaled_background_size != self.size():
+                self._scaled_background = self._background_pixmap.scaled(
+                    self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                self._scaled_background_size = self.size()
+            scaled = self._scaled_background
             crop_x = max(0, (scaled.width() - width) // 2)
             crop_y = max(0, (scaled.height() - height) // 2)
+            source_rect = scaled.rect().adjusted(crop_x, crop_y, -crop_x, -crop_y)
             painter.setOpacity(self._background_opacity / 100.0)
-            painter.drawPixmap(self.rect(), scaled, scaled.rect().adjusted(
-                crop_x, crop_y, -crop_x, -crop_y
-            ))
+            painter.drawPixmap(self.rect(), scaled, source_rect)
             painter.setOpacity(1.0)
             veil = QColor(self.palette().color(QPalette.ColorRole.Window))
             veil.setAlpha(105 if dark else 55)

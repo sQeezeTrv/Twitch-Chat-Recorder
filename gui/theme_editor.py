@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QCheckBox, QColorDialog, QFileDialog, QFontComboBox, QFormLayout,
@@ -37,6 +37,10 @@ class ThemeEditorPage(QWidget):
         self.theme_tokens = validate_theme(owner._tokens)
         self.preferences = dict(owner._theme_preferences)
         self._color_buttons = {}
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(160)
+        self._preview_timer.timeout.connect(self._apply_preview)
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 18, 22, 18)
         root.setSpacing(12)
@@ -85,17 +89,67 @@ class ThemeEditorPage(QWidget):
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
         for index, (name, tokens) in enumerate(BUILTIN_PRESETS.items()):
-            button = QPushButton(name)
-            button.setMinimumHeight(74)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setStyleSheet(
-                f"QPushButton {{ background: {tokens['surface']}; color: {tokens['text']}; "
-                f"border: 1px solid {tokens['border_strong']}; border-bottom: 5px solid {tokens['accent']}; "
-                "border-radius: 12px; padding: 12px; font-weight: 650; }"
-                f"QPushButton:hover {{ background: {tokens['surface_alt']}; border-color: {tokens['accent']}; }}"
+            card = QFrame()
+            card.setObjectName("ThemePreviewCard")
+            card.setStyleSheet(
+                f"QFrame#ThemePreviewCard {{ background: {tokens['surface']}; "
+                f"border: 1px solid {tokens['border']}; border-radius: 13px; }}"
             )
-            button.clicked.connect(lambda checked=False, key=name: self._select_preset(key))
-            grid.addWidget(button, index // 3, index % 3)
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(10, 10, 10, 10)
+            card_layout.setSpacing(8)
+            heading = QHBoxLayout()
+            title = QLabel(name)
+            title.setStyleSheet(f"color: {tokens['text']}; font-weight: 700; border: none;")
+            mode = QLabel("Светлая" if "Light" in name or name == "Clean Light" else "Тёмная")
+            mode.setStyleSheet(f"color: {tokens['muted']}; border: none;")
+            heading.addWidget(title)
+            heading.addStretch(1)
+            heading.addWidget(mode)
+            card_layout.addLayout(heading)
+
+            sample = QFrame()
+            sample.setFixedHeight(76)
+            sample.setStyleSheet(
+                f"QFrame {{ background: {tokens['bg']}; border: 1px solid {tokens['border']}; border-radius: 8px; }}"
+            )
+            sample_layout = QHBoxLayout(sample)
+            sample_layout.setContentsMargins(6, 6, 6, 6)
+            sample_layout.setSpacing(6)
+            rail = QLabel("≡\n⌂\n▤")
+            rail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            rail.setFixedWidth(28)
+            rail.setStyleSheet(f"background: {tokens['surface_alt']}; color: {tokens['accent']}; border-radius: 5px;")
+            preview_body = QVBoxLayout()
+            preview_body.setContentsMargins(0, 0, 0, 0)
+            preview_body.setSpacing(4)
+            header_sample = QLabel("Twitch Chat Recorder")
+            header_sample.setStyleSheet(f"color: {tokens['muted']}; font-size: 8pt; border: none;")
+            panel_sample = QFrame()
+            panel_sample.setStyleSheet(f"background: {tokens['surface_alt']}; border: 1px solid {tokens['border_strong']}; border-radius: 5px;")
+            panel_row = QHBoxLayout(panel_sample)
+            panel_row.setContentsMargins(6, 4, 6, 4)
+            panel_label = QLabel("Карточка  ·  Текст")
+            panel_label.setStyleSheet(f"color: {tokens['text']}; font-size: 8pt; border: none;")
+            accent_label = QLabel("Акцент")
+            accent_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            accent_label.setStyleSheet(f"background: {tokens['accent']}; color: {tokens['accent_text']}; border-radius: 4px; padding: 3px 7px; font-size: 8pt;")
+            panel_row.addWidget(panel_label, 1)
+            panel_row.addWidget(accent_label)
+            preview_body.addWidget(header_sample)
+            preview_body.addWidget(panel_sample, 1)
+            sample_layout.addWidget(rail)
+            sample_layout.addLayout(preview_body, 1)
+            card_layout.addWidget(sample)
+            apply_btn = QPushButton("Применить тему")
+            apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            apply_btn.setStyleSheet(
+                f"QPushButton {{ background: {tokens['accent']}; color: {tokens['accent_text']}; "
+                f"border: 1px solid {tokens['accent']}; border-radius: 7px; padding: 6px; font-weight: 650; }}"
+            )
+            apply_btn.clicked.connect(lambda checked=False, key=name: self._select_preset(key))
+            card_layout.addWidget(apply_btn)
+            grid.addWidget(card, index // 3, index % 3)
         scroll.setWidget(host)
         layout.addWidget(scroll, 1)
         self.tabs.addTab(page, "Готовые темы")
@@ -228,7 +282,17 @@ class ThemeEditorPage(QWidget):
 
     def _preview(self):
         self.preferences = self._read_preferences()
+        # Slider signals can fire dozens of times per second. Keep only the latest
+        # state and rebuild the global Qt stylesheet after the drag settles briefly.
+        self._preview_timer.start()
+
+    def _apply_preview(self):
         self.owner.preview_theme_editor(self.theme_tokens, self.preferences)
+
+    def _flush_preview(self):
+        if self._preview_timer.isActive():
+            self._preview_timer.stop()
+            self._apply_preview()
 
     def _preferences_changed(self, *_):
         self._preview()
@@ -360,6 +424,7 @@ class ThemeEditorPage(QWidget):
 
     def _save(self):
         self.preferences = self._read_preferences()
+        self._preview_timer.stop()
         self.owner.save_theme_editor(self.theme_tokens, self.preferences)
         self.owner.statusBar().showMessage("Оформление сохранено", 4000)
 

@@ -1,10 +1,7 @@
-"""Theme presets, validation and contrast helpers.
-
-Theme dictionaries use the same token names as gui.theme.THEMES so they can
-be passed directly to the existing QSS and QPalette builders.
-"""
+"""Theme presets, validation and contrast helpers."""
 from __future__ import annotations
 
+import colorsys
 import re
 
 from .theme import THEMES
@@ -29,42 +26,71 @@ def validate_theme(value: dict) -> dict:
     return result
 
 
-def _with(base: dict, **changes) -> dict:
-    result = dict(base)
-    result.update(changes)
-    return result
+def _hex(hue: float, lightness: float, saturation: float) -> str:
+    rgb = colorsys.hls_to_rgb(hue % 1.0, lightness, saturation)
+    return "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
 
+
+def _rainbow_theme(hue: float, *, light: bool = False) -> dict:
+    """Build a coordinated hue-tinted UI, not merely an accent-color variation."""
+    if light:
+        result = dict(THEMES["light"])
+        result.update(
+            bg=_hex(hue, 0.975, 0.22),
+            surface=_hex(hue, 0.995, 0.12),
+            surface_alt=_hex(hue, 0.935, 0.23),
+            border=_hex(hue, 0.845, 0.25),
+            border_strong=_hex(hue, 0.735, 0.28),
+            text=_hex(hue, 0.17, 0.20),
+            muted=_hex(hue, 0.39, 0.18),
+            accent=_hex(hue, 0.43, 0.78),
+            accent_hover=_hex(hue, 0.36, 0.82),
+            accent_text="#ffffff",
+            accent_soft=_hex(hue, 0.91, 0.58),
+            link=_hex(hue, 0.36, 0.82),
+            selection=_hex(hue, 0.78, 0.52),
+            log_bg=_hex(hue, 0.985, 0.12),
+        )
+    else:
+        result = dict(THEMES["dark"])
+        result.update(
+            bg=_hex(hue, 0.075, 0.30),
+            surface=_hex(hue, 0.115, 0.27),
+            surface_alt=_hex(hue, 0.16, 0.29),
+            border=_hex(hue, 0.245, 0.30),
+            border_strong=_hex(hue, 0.34, 0.34),
+            text=_hex(hue, 0.92, 0.12),
+            muted=_hex(hue, 0.68, 0.16),
+            accent=_hex(hue, 0.70, 0.78),
+            accent_hover=_hex(hue, 0.79, 0.78),
+            accent_text=_hex(hue, 0.10, 0.42),
+            accent_soft=_hex(hue, 0.22, 0.48),
+            link=_hex(hue, 0.79, 0.72),
+            selection=_hex(hue, 0.36, 0.50),
+            log_bg=_hex(hue, 0.085, 0.26),
+        )
+    return validate_theme(result)
+
+
+RAINBOW_HUES = {
+    "Red": 0.00,
+    "Orange": 0.075,
+    "Yellow": 0.145,
+    "Green": 0.34,
+    "Blue": 0.56,
+    "Indigo": 0.66,
+    "Violet": 0.78,
+}
 
 BUILTIN_PRESETS = {
     "Midnight Purple": dict(THEMES["dark"]),
-    "Deep Ocean": _with(
-        THEMES["dark"], bg="#0b1420", surface="#101f30", surface_alt="#172b40",
-        border="#294158", border_strong="#3a607c", accent="#38bdf8",
-        accent_hover="#7dd3fc", accent_text="#07131d", accent_soft="#12364a",
-        link="#7dd3fc", selection="#24516a", log_bg="#0d1927",
-    ),
+    "Deep Ocean": _rainbow_theme(0.57),
     "Clean Light": dict(THEMES["light"]),
-    "Emerald": _with(
-        THEMES["dark"], bg="#0d1512", surface="#14201a", surface_alt="#1b2b23",
-        border="#2d4538", border_strong="#42644f", accent="#34d399",
-        accent_hover="#6ee7b7", accent_text="#082016", accent_soft="#173b2d",
-        link="#6ee7b7", selection="#24563f", log_bg="#101a15",
-    ),
-    "Red": _with(THEMES["dark"], accent="#fb7185", accent_hover="#fda4af", accent_text="#26070e",
-                 accent_soft="#451b27", link="#fda4af", selection="#713246"),
-    "Orange": _with(THEMES["dark"], accent="#fb923c", accent_hover="#fdba74", accent_text="#281204",
-                    accent_soft="#482a16", link="#fdba74", selection="#70421f"),
-    "Yellow": _with(THEMES["dark"], accent="#facc15", accent_hover="#fde047", accent_text="#241c02",
-                    accent_soft="#40350e", link="#fde047", selection="#67551b"),
-    "Green": _with(THEMES["dark"], accent="#4ade80", accent_hover="#86efac", accent_text="#06200f",
-                   accent_soft="#153b25", link="#86efac", selection="#245b38"),
-    "Blue": _with(THEMES["dark"], accent="#38bdf8", accent_hover="#7dd3fc", accent_text="#061b28",
-                  accent_soft="#12364a", link="#7dd3fc", selection="#24516a"),
-    "Indigo": _with(THEMES["dark"], accent="#818cf8", accent_hover="#a5b4fc", accent_text="#10102b",
-                    accent_soft="#27284f", link="#a5b4fc", selection="#41447c"),
-    "Violet": _with(THEMES["dark"], accent="#c084fc", accent_hover="#d8b4fe", accent_text="#210b32",
-                    accent_soft="#3a2050", link="#d8b4fe", selection="#644080"),
+    "Emerald": _rainbow_theme(RAINBOW_HUES["Green"]),
 }
+for _name, _hue in RAINBOW_HUES.items():
+    BUILTIN_PRESETS[_name] = _rainbow_theme(_hue)
+    BUILTIN_PRESETS[f"{_name} Light"] = _rainbow_theme(_hue, light=True)
 
 
 def contrast_ratio(first: str, second: str) -> float:

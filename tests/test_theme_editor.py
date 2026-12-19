@@ -5,7 +5,7 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame
 
 from gui.theme import THEMES
 from gui.theme_editor import ThemeEditorPage
@@ -37,6 +37,8 @@ class ThemeEditorTests(unittest.TestCase):
         self.assertEqual(page.tabs.tabText(0), "Готовые темы")
         self.assertEqual(page.tabs.tabText(1), "Полный редактор")
         self.assertGreaterEqual(page.profile_combo.count(), 1)
+        self.assertEqual(page._preview_timer.interval(), 160)
+        self.assertGreaterEqual(len(page.findChildren(QFrame)), 1)
         page.close()
 
     def test_rainbow_preset_updates_live_preview(self):

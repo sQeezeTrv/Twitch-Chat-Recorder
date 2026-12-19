@@ -44,6 +44,11 @@ class ThemeManagerTests(unittest.TestCase):
         for name in expected:
             with self.subTest(name=name):
                 self.assertEqual(set(validate_theme(BUILTIN_PRESETS[name])), set(COLOR_KEYS))
+                self.assertIn(f"{name} Light", BUILTIN_PRESETS)
+                self.assertEqual(set(validate_theme(BUILTIN_PRESETS[f"{name} Light"])), set(COLOR_KEYS))
+                self.assertNotEqual(BUILTIN_PRESETS[name]["bg"], THEMES["dark"]["bg"])
+                self.assertNotEqual(BUILTIN_PRESETS[name]["surface"], THEMES["dark"]["surface"])
+                self.assertNotEqual(BUILTIN_PRESETS[name]["bg"], BUILTIN_PRESETS[f"{name} Light"]["bg"])
 
 
 if __name__ == "__main__":
