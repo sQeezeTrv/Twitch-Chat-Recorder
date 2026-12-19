@@ -56,8 +56,8 @@ class WorkspacePageTests(unittest.TestCase):
     def test_participant_profiles_aggregate_all_streams(self):
         second = self.folder / "another_stream.txt"
         second.write_text(
-            "[2026-12-20 21:00:00] alpha: another day\\n"
-            "[2026-12-20 21:00:04] gamma: welcome\\n",
+            "[2026-12-20 21:00:00] alpha: another day\n"
+            "[2026-12-20 21:00:04] gamma: welcome\n",
             encoding="utf-8",
         )
         profiles = scan_participants(self.folder)
