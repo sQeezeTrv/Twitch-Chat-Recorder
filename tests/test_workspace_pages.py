@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from PySide6.QtWidgets import QApplication
 
-from gui.workspace_pages import WorkspacePages, read_messages
+from gui.workspace_pages import WorkspacePages, read_messages, scan_participants
 
 
 class WorkspacePageTests(unittest.TestCase):
@@ -53,11 +53,25 @@ class WorkspacePageTests(unittest.TestCase):
         )
         self.assertEqual(len(read_messages(self.sample)), 1)
 
+    def test_participant_profiles_aggregate_all_streams(self):
+        second = self.folder / "another_stream.txt"
+        second.write_text(
+            "[2026-12-20 21:00:00] alpha: another day\\n"
+            "[2026-12-20 21:00:04] gamma: welcome\\n",
+            encoding="utf-8",
+        )
+        profiles = scan_participants(self.folder)
+        alpha = profiles["alpha"]
+        self.assertEqual(alpha["messages"], 3)
+        self.assertEqual(len(alpha["streams"]), 2)
+        self.assertEqual(alpha["first"].strftime("%Y-%m-%d"), "2026-12-19")
+        self.assertEqual(alpha["last"].strftime("%Y-%m-%d"), "2026-12-20")
+
     def test_all_workspace_pages_construct(self):
         pages = WorkspacePages(self.owner)
         self.assertEqual(
             set(pages.pages),
-            {"search", "reports", "replay", "compare", "archive", "events", "monitor", "export"},
+            {"participants", "search", "reports", "replay", "compare", "archive", "events", "monitor", "export"},
         )
         pages.refresh("reports")
         pages.refresh("archive")

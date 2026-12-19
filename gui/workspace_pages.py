@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import heapq
 import json
 import re
 import sqlite3
@@ -138,6 +139,164 @@ class TaskRunner(QRunnable):
             self.signals.finished.emit(self.callback())
         except Exception as exc:
             self.signals.failed.emit(str(exc))
+
+
+def scan_participants(directory: Path) -> dict[str, dict]:
+    """Aggregate participant activity across every readable chat archive."""
+    profiles: dict[str, dict] = {}
+    for path in archive_files(directory):
+        for message in iter_messages(path):
+            key = message.user.casefold()
+            profile = profiles.get(key)
+            if profile is None:
+                profile = {"user": message.user, "messages": 0, "streams": set(),
+                           "first": message.stamp, "last": message.stamp}
+                profiles[key] = profile
+            profile["messages"] += 1
+            profile["streams"].add(path.name)
+            if message.stamp < profile["first"]:
+                profile["first"] = message.stamp
+            if message.stamp > profile["last"]:
+                profile["last"] = message.stamp
+    return profiles
+
+
+class ParticipantsPage(Page):
+    """Offline participant profiles aggregated across the local archive."""
+    def __init__(self, owner):
+        super().__init__("Участники архива", "История активности каждого автора во всех сохранённых стримах.")
+        self.owner = owner
+        self.profiles: dict[str, dict] = {}
+        self._selected_user = None
+        bar = QHBoxLayout()
+        self.filter = QLineEdit(placeholderText="Найти участника…")
+        self.filter.setClearButtonEnabled(True)
+        self.refresh_btn = QPushButton("Пересканировать архив")
+        self.refresh_btn.setProperty("kind", "primary")
+        bar.addWidget(self.filter, 1)
+        bar.addWidget(self.refresh_btn)
+        self.root.addLayout(bar)
+        self.status = QLabel("Статистика строится локально по сохранённым чатам.")
+        self.status.setStyleSheet("color: palette(mid);")
+        self.root.addWidget(self.status)
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["Участник", "Сообщения", "Стримы", "Первое появление", "Последнее появление"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2, 3, 4):
+            self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.root.addWidget(self.table, 3)
+        self.detail_title = QLabel("Сообщения участника")
+        self.root.addWidget(self.detail_title)
+        self.messages = QTableWidget(0, 3)
+        self.messages.setHorizontalHeaderLabels(["Время", "Сообщение", "Запись"])
+        self.messages.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.messages.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.messages.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.messages.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.messages.cellDoubleClicked.connect(self.open_message)
+        self.root.addWidget(self.messages, 2)
+        self.filter.textChanged.connect(self.render_profiles)
+        self.refresh_btn.clicked.connect(self.refresh)
+        self.table.itemSelectionChanged.connect(self.select_profile)
+        self.refresh()
+
+    def refresh(self):
+        self._selected_user = None
+        self.messages.setRowCount(0)
+        self.refresh_btn.setEnabled(False)
+        self.status.setText("Сканирование архива…")
+        directory = self.owner._recordings_dir()
+        self._scan_task = TaskRunner(lambda: scan_participants(directory))
+        self._scan_task.signals.finished.connect(self._scan_done)
+        self._scan_task.signals.failed.connect(self._scan_failed)
+        QThreadPool.globalInstance().start(self._scan_task)
+
+    def _scan_done(self, profiles):
+        self.profiles = profiles
+        self._scan_task = None
+        self.refresh_btn.setEnabled(True)
+        total_messages = sum(item["messages"] for item in profiles.values())
+        self.status.setText(
+            f"Участников: {len(profiles):,} · сообщений: {total_messages:,} · данные не покидают компьютер."
+            .replace(",", " ")
+        )
+        self.render_profiles()
+
+    def _scan_failed(self, error):
+        self._scan_task = None
+        self.refresh_btn.setEnabled(True)
+        self.status.setText(f"Не удалось просканировать архив: {error}")
+
+    def render_profiles(self, *_):
+        needle = self.filter.text().strip().casefold()
+        rows = [item for item in self.profiles.values() if needle in item["user"].casefold()]
+        rows.sort(key=lambda item: (-item["messages"], item["user"].casefold()))
+        self.table.setRowCount(0)
+        for profile in rows[:5000]:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            values = (profile["user"], str(profile["messages"]), str(len(profile["streams"])),
+                      profile["first"].strftime("%Y-%m-%d %H:%M:%S"),
+                      profile["last"].strftime("%Y-%m-%d %H:%M:%S"))
+            for column, value in enumerate(values):
+                self.table.setItem(row, column, QTableWidgetItem(value))
+        if len(rows) > 5000:
+            self.status.setText(self.status.text() + " · показаны первые 5000 совпадений")
+
+    def select_profile(self):
+        selected = self.table.selectedItems()
+        if not selected:
+            return
+        user = selected[0].text()
+        if user == self._selected_user:
+            return
+        self._selected_user = user
+        self.detail_title.setText(f"Последние сообщения: {user}")
+        self.messages.setRowCount(0)
+        self.status.setText(f"Загружаю сообщения участника {user}…")
+        directory = self.owner._recordings_dir()
+
+        def load_recent():
+            paths = archive_files(directory)
+            matches = (
+                (message.stamp, message.text, path.name, str(path))
+                for path in paths
+                for message in iter_messages(path)
+                if message.user.casefold() == user.casefold()
+            )
+            return user, heapq.nlargest(500, matches, key=lambda item: item[0])
+
+        self._messages_task = TaskRunner(load_recent)
+        self._messages_task.signals.finished.connect(self._messages_done)
+        self._messages_task.signals.failed.connect(self._messages_failed)
+        QThreadPool.globalInstance().start(self._messages_task)
+
+    def _messages_done(self, result):
+        user, rows = result
+        self._messages_task = None
+        if user != self._selected_user:
+            return
+        self.messages.setRowCount(0)
+        for stamp, message, filename, path in sorted(rows, key=lambda item: item[0]):
+            row = self.messages.rowCount()
+            self.messages.insertRow(row)
+            for column, value in enumerate((stamp.strftime("%Y-%m-%d %H:%M:%S"), message, filename)):
+                item = QTableWidgetItem(value)
+                if column == 2:
+                    item.setData(Qt.ItemDataRole.UserRole, path)
+                self.messages.setItem(row, column, item)
+        self.status.setText(f"Показаны последние {len(rows)} сообщений участника {user}.")
+
+    def _messages_failed(self, error):
+        self._messages_task = None
+        self.status.setText(f"Не удалось загрузить сообщения: {error}")
+
+    def open_message(self, row, _column):
+        item = self.messages.item(row, 2)
+        if item:
+            self.owner.open_workspace_recording(Path(item.data(Qt.ItemDataRole.UserRole)))
 
 
 class SearchPage(Page):
@@ -631,12 +790,10 @@ class EventsPage(Page):
         self.note = QLineEdit(placeholderText="Например: важный момент, розыгрыш, рейд…")
         self.add_btn = QPushButton("＋ Добавить")
         self.add_btn.setProperty("kind", "primary")
-        self.auto_btn = QPushButton("Найти всплески")
         row.addWidget(self.file, 1)
         row.addWidget(self.record_time)
         row.addWidget(self.note, 2)
         row.addWidget(self.add_btn)
-        row.addWidget(self.auto_btn)
         self.root.addLayout(row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Создано", "Время в записи", "Запись", "Событие / заметка"])
@@ -645,7 +802,6 @@ class EventsPage(Page):
         self.table.cellDoubleClicked.connect(self.open_event)
         self.root.addWidget(self.table, 1)
         self.add_btn.clicked.connect(self.add_event)
-        self.auto_btn.clicked.connect(self.detect_activity_spikes)
         self.refresh()
 
     def _load_events(self):
@@ -699,40 +855,6 @@ class EventsPage(Page):
             return
         self.note.clear()
         self.refresh()
-
-    def detect_activity_spikes(self):
-        path = Path(self.file.currentData()) if self.file.currentData() else None
-        if not path or not path.is_file():
-            return
-        counts = Counter()
-        for message in iter_messages(path):
-            counts[message.stamp.replace(second=0, microsecond=0)] += 1
-        if not counts:
-            QMessageBox.information(self, "События", "В выбранной записи нет распознанных сообщений.")
-            return
-        average = sum(counts.values()) / len(counts)
-        threshold = max(5, average * 2.0)
-        existing = {(item.get("file"), item.get("recording_time"), item.get("kind")) for item in self.events}
-        added = 0
-        for minute, count in counts.items():
-            stamp = minute.strftime("%H:%M:%S")
-            key = (str(path), stamp, "auto")
-            if count >= threshold and key not in existing:
-                self.events.append({
-                    "created": datetime.now().astimezone().isoformat(timespec="seconds"),
-                    "file": str(path), "recording_time": stamp,
-                    "note": f"Всплеск активности: {count} сообщений за минуту",
-                    "kind": "auto",
-                })
-                added += 1
-        if added:
-            try:
-                self._save_events()
-            except OSError as exc:
-                QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить события:\n{exc}")
-                return
-        self.refresh()
-        QMessageBox.information(self, "Анализ активности", f"Найдено новых всплесков: {added}. Порог: {threshold:.1f} сообщений/мин.")
 
     def open_event(self, row, _column):
         item = self.table.item(row, 2)
@@ -902,9 +1024,10 @@ class ExportPage(Page):
 
 
 class WorkspacePages:
-    """Owns the eight standalone pages added to the main navigation."""
+    """Owns the standalone archive and analysis pages."""
     def __init__(self, owner):
         self.pages = {
+            "participants": ParticipantsPage(owner),
             "search": SearchPage(owner),
             "reports": ReportsPage(owner),
             "replay": ReplayPage(owner),

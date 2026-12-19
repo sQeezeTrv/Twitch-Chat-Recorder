@@ -200,17 +200,22 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.home_btn = nav_button("⌂", "Главная", "Обзор состояния приложения", self.show_dashboard)
         self.log_btn = nav_button("≡", "Лог", "Открыть журнал событий", self.show_log)
         self.stats_btn = nav_button("▥", "Статистика", "Статистика Twitch-эфиров", self.show_statistics)
-        self.viewer_btn = nav_button("◎", "Зрители", "Публичные профили и сообщения из архива", self.show_viewers)
+        self.viewer_btn = nav_button("◎", "Зрители", "Публичный поиск информации о зрителе Twitch", self.show_viewers)
+        self.participants_btn = nav_button("♙", "Участники", "Профили и статистика участников по всему архиву", lambda: self.show_workspace("participants"))
         self.moments_btn = nav_button("◆", "Моменты", "Личные маркеры интересных моментов", self.show_moments)
-        layout.addSpacing(8)
         self.search_btn = nav_button("⌕", "Поиск", "Поиск по всему архиву", lambda: self.show_workspace("search"))
         self.reports_btn = nav_button("▤", "Отчёты", "Аналитика отдельных записей", lambda: self.show_workspace("reports"))
         self.replay_btn = nav_button("▷", "Повтор", "Воспроизведение записанного чата", lambda: self.show_workspace("replay"))
-        self.compare_btn = nav_button("⇄", "Сравнение", "Сравнение двух записей", lambda: self.show_workspace("compare"))
         self.archive_btn = nav_button("▣", "Архив", "Размер и целостность записей", lambda: self.show_workspace("archive"))
-        self.events_btn = nav_button("◇", "События", "Личные заметки к записям", lambda: self.show_workspace("events"))
-        self.monitor_btn = nav_button("◉", "Мониторинг", "Состояние бота и записи", lambda: self.show_workspace("monitor"))
-        self.export_btn = nav_button("⇩", "Экспорт", "Экспорт записей в TXT, CSV и JSON", lambda: self.show_workspace("export"))
+        self.tools_btn = nav_button("⚒", "Инструменты", "Сравнение, заметки, мониторинг и экспорт", lambda: self.show_workspace("compare"))
+        self.tools_menu = QMenu(self.tools_btn)
+        self._tool_workspace_keys = {"compare", "events", "monitor", "export"}
+        for label, key in (("Сравнение стримов", "compare"), ("Заметки к записям", "events"),
+                           ("Мониторинг", "monitor"), ("Экспорт", "export")):
+            action = self.tools_menu.addAction(label)
+            action.triggered.connect(lambda checked=False, page_key=key: self.show_workspace(page_key))
+        self.tools_btn.setMenu(self.tools_menu)
+        self.tools_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         layout.addSpacing(8)
         self.settings_btn = nav_button(
             "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
@@ -353,9 +358,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             self._show_window()
 
     def show_workspace(self, key: str) -> None:
-        button = getattr(self, f"{key}_btn", None)
-        if button is not None:
-            button.setChecked(True)
+        if key in getattr(self, "_tool_workspace_keys", set()):
+            self.tools_btn.setChecked(True)
+        else:
+            button = getattr(self, f"{key}_btn", None)
+            if button is not None:
+                button.setChecked(True)
         page = self.workspace.pages.get(key)
         if page is not None:
             self.content_stack.setCurrentWidget(page)
