@@ -125,6 +125,7 @@ class ChatReader(QWidget):
         self._rerender_keep_scroll = False
         self._rerender_saved_scroll = 0
         self._rerender_at_bottom = True
+        self._theme_dirty = False
         badges().changed.connect(self._on_badges_loaded)
 
         self.back_btn.clicked.connect(lambda: self.back_requested.emit())
@@ -185,7 +186,15 @@ class ChatReader(QWidget):
 
     def set_tokens(self, tokens: dict) -> None:
         self._t = tokens
-        if self._path is not None:
+        self._theme_dirty = self._path is not None
+        if self._theme_dirty and self.isVisible():
+            self._theme_dirty = False
+            self.rerender()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._theme_dirty and self._path is not None:
+            self._theme_dirty = False
             self.rerender()
 
     def set_files(self, paths: list) -> None:
@@ -368,6 +377,7 @@ class ChatReader(QWidget):
     def rerender(self, keep_scroll: bool = False) -> None:
         """Rebuild the visible chat in bounded batches to keep the UI responsive."""
         self._rerender_timer.stop()
+        self._theme_dirty = False
         self._render_date = None
         self._badges_missing = False
         bar = self.view.verticalScrollBar()
