@@ -41,7 +41,9 @@ class ThemeManagerTests(unittest.TestCase):
     def test_rainbow_presets_are_available_and_valid(self):
         expected = {"Red", "Orange", "Yellow", "Blue", "Indigo", "Violet"}
         self.assertTrue(expected.issubset(BUILTIN_PRESETS))
-        self.assertNotIn("Emerald", BUILTIN_PRESETS)
+        self.assertIn("Emerald", BUILTIN_PRESETS)
+        self.assertEqual(set(validate_theme(BUILTIN_PRESETS["Emerald"])), set(COLOR_KEYS))
+        self.assertNotIn("Green", BUILTIN_PRESETS)
         self.assertNotIn("Green", BUILTIN_PRESETS)
         self.assertIn("Green Light", BUILTIN_PRESETS)
         names = list(BUILTIN_PRESETS)
