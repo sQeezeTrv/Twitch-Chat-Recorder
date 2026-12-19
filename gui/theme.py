@@ -74,11 +74,11 @@ class ThemeSwitch(QCheckBox):
 
 THEMES = {
     "light": dict(
-        bg="#f4f5f7", surface="#ffffff", surface_alt="#f0f1f4", border="#dcdfe4",
-        border_strong="#c4c9d1", text="#1f2328", muted="#667085", accent="#7c3aed",
-        accent_hover="#6d28d9", accent_text="#ffffff", accent_soft="#ede9fe",
-        danger="#d92d20", danger_soft="#fee4e2", success="#12805c", success_soft="#dcfae6",
-        warning="#b54708", warning_soft="#fef0c7", link="#6d28d9", selection="#c4b5fd",
+        bg="#f3f6fb", surface="#ffffff", surface_alt="#eaf0f8", border="#d5deeb",
+        border_strong="#b8c7dc", text="#172338", muted="#58677d", accent="#2563eb",
+        accent_hover="#1d4ed8", accent_text="#ffffff", accent_soft="#dbeafe",
+        danger="#d92d20", danger_soft="#fee4e2", success="#087f5b", success_soft="#d8f5e7",
+        warning="#a65b00", warning_soft="#fff0cc", link="#1d4ed8", selection="#93c5fd",
         log_bg="#fbfbfc",
     ),
     "dark": dict(
@@ -255,7 +255,7 @@ QToolTip { background: $surface; color: $text; border: 1px solid $border; paddin
 QFrame#Card[dashboardCard="true"] {
     background: $surface;
     border: 1px solid $border;
-    border-top: 2px solid $accent_soft;
+    border-top: 2px solid $accent;
     border-radius: 13px;
 }
 QFrame#Card[dashboardCard="true"]:hover {
