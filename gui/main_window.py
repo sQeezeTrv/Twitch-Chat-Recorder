@@ -52,6 +52,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
                     self._theme_selections[mode] = "custom"
                 except (ValueError, TypeError):
                     self._theme_custom_tokens[mode] = None
+        for mode in ("dark", "light"):
+            selected = self._theme_selections[mode]
+            if selected not in BUILTIN_PRESETS and selected != "custom":
+                self._theme_selections[mode] = DEFAULT_THEME_BY_MODE[mode]
+            if selected == "custom" and self._theme_custom_tokens[mode] is None:
+                self._theme_selections[mode] = DEFAULT_THEME_BY_MODE[mode]
         legacy_custom = self.qs.value("custom_theme_tokens", "")
         if legacy_custom and not self._theme_custom_tokens[self._theme_mode if self._theme_mode in ("dark", "light") else "dark"]:
             try:
@@ -832,10 +838,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._theme_preferences = dict(preferences)
         self.apply_theme(animate=animate)
 
-    def save_theme_editor(self, tokens: dict, preferences: dict) -> None:
+    def save_theme_editor(
+        self, tokens: dict, preferences: dict, preset_name: str | None = None,
+    ) -> None:
         import json
         mode = self._effective_mode()
-        self.preview_theme_editor(tokens, preferences)
+        self.preview_theme_editor(tokens, preferences, preset_name=preset_name)
         self.qs.setValue("theme", self._theme_mode)
         self.qs.setValue(f"theme_{mode}_name", self._theme_selections[mode])
         if self._theme_selections[mode] == "custom":
