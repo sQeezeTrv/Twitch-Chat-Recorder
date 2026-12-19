@@ -6,7 +6,7 @@ import json
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QCheckBox, QColorDialog, QFileDialog, QFontComboBox, QFormLayout,
+    QColorDialog, QFileDialog, QFontComboBox, QFormLayout,
     QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
     QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget, QInputDialog, QComboBox,
 )
@@ -37,6 +37,7 @@ class ThemeEditorPage(QWidget):
         self.theme_tokens = validate_theme(owner._tokens)
         self.preferences = dict(owner._theme_preferences)
         self._color_buttons = {}
+        self._last_preview_tokens = dict(self.theme_tokens)
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
         self._preview_timer.setInterval(160)
@@ -193,19 +194,14 @@ class ThemeEditorPage(QWidget):
         font_layout.addRow("Размер текста", self.font_size)
         layout.addWidget(font_frame)
 
-        glass_frame = QFrame()
-        glass_frame.setObjectName("Card")
-        glass_form = QFormLayout(glass_frame)
-        self.glass_enabled = QCheckBox("Включить эффект жидкого стекла")
-        self.glass_enabled.setChecked(bool(self.preferences.get("glass", False)))
-        self.glass_opacity = self._slider(20, 95, int(self.preferences.get("glass_opacity", 82)))
+        layout_frame = QFrame()
+        layout_frame.setObjectName("Card")
+        layout_form = QFormLayout(layout_frame)
         self.corner_radius = self._slider(0, 28, int(self.preferences.get("corner_radius", 12)))
         self.density = self._slider(0, 12, int(self.preferences.get("density", 6)))
-        glass_form.addRow(self.glass_enabled)
-        glass_form.addRow("Непрозрачность карточек", self.glass_opacity)
-        glass_form.addRow("Скругление углов", self.corner_radius)
-        glass_form.addRow("Плотность интерфейса", self.density)
-        layout.addWidget(glass_frame)
+        layout_form.addRow("Скругление углов", self.corner_radius)
+        layout_form.addRow("Плотность интерфейса", self.density)
+        layout.addWidget(layout_frame)
 
         background_frame = QFrame()
         background_frame.setObjectName("Card")
@@ -251,9 +247,8 @@ class ThemeEditorPage(QWidget):
         outer.addWidget(scroll, 1)
         self.tabs.addTab(page, "Полный редактор")
 
-        for control in (self.font_family, self.font_size, self.glass_enabled,
-                        self.glass_opacity, self.corner_radius, self.density,
-                        self.background_opacity):
+        for control in (self.font_family, self.font_size, self.corner_radius,
+                        self.density, self.background_opacity):
             signal = getattr(control, "currentFontChanged", None) or getattr(control, "valueChanged", None) or getattr(control, "toggled", None)
             if signal is not None:
                 signal.connect(self._preferences_changed)
@@ -272,8 +267,6 @@ class ThemeEditorPage(QWidget):
         return {
             "font_family": self.font_family.currentFont().family(),
             "font_size": self.font_size.value(),
-            "glass": self.glass_enabled.isChecked(),
-            "glass_opacity": self.glass_opacity.value(),
             "corner_radius": self.corner_radius.value(),
             "density": self.density.value(),
             "background_image": str(self.preferences.get("background_image", "")),
@@ -287,7 +280,9 @@ class ThemeEditorPage(QWidget):
         self._preview_timer.start()
 
     def _apply_preview(self):
-        self.owner.preview_theme_editor(self.theme_tokens, self.preferences)
+        animate = self.theme_tokens != self._last_preview_tokens
+        self._last_preview_tokens = dict(self.theme_tokens)
+        self.owner.preview_theme_editor(self.theme_tokens, self.preferences, animate=animate)
 
     def _flush_preview(self):
         if self._preview_timer.isActive():
@@ -439,15 +434,13 @@ class ThemeEditorPage(QWidget):
         self.theme_tokens = dict(self.owner._tokens)
         self.preferences = dict(self.owner._theme_preferences)
         controls = (
-            self.font_family, self.font_size, self.glass_enabled, self.glass_opacity,
-            self.corner_radius, self.density, self.background_opacity,
+            self.font_family, self.font_size, self.corner_radius,
+            self.density, self.background_opacity,
         )
         for control in controls:
             control.blockSignals(True)
         self.font_family.setCurrentFont(QFont(self.preferences.get("font_family") or QApplication.font().family()))
         self.font_size.setValue(int(self.preferences.get("font_size", 10)))
-        self.glass_enabled.setChecked(bool(self.preferences.get("glass", False)))
-        self.glass_opacity.setValue(int(self.preferences.get("glass_opacity", 82)))
         self.corner_radius.setValue(int(self.preferences.get("corner_radius", 12)))
         self.density.setValue(int(self.preferences.get("density", 6)))
         self.background_opacity.setValue(int(self.preferences.get("background_opacity", 45)))
