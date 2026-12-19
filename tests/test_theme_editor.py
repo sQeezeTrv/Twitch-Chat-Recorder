@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QFrame
 
 from gui.theme import THEMES
+from gui.theme_manager import BUILTIN_PRESETS
 from gui.theme_editor import ThemeEditorPage
 
 
@@ -20,6 +21,14 @@ class ThemeEditorOwner:
             "background_image": "", "background_opacity": 45,
         }
         self.previews = []
+        self._theme_mode = "dark"
+        self._theme_selections = {"dark": "Midnight Purple", "light": "Clean Light"}
+
+    def _effective_mode(self):
+        return self._theme_mode
+
+    def _effective_theme(self):
+        return self._theme_selections[self._theme_mode]
 
     def preview_theme_editor(self, tokens, preferences, animate=False, preset_name=None):
         self.previews.append((dict(tokens), dict(preferences), animate, preset_name))
@@ -42,6 +51,29 @@ class ThemeEditorTests(unittest.TestCase):
         self.assertFalse(hasattr(page, "glass_enabled"))
         self.assertNotIn("glass", page._read_preferences())
         self.assertNotIn("glass_opacity", page._read_preferences())
+        page.close()
+
+    def test_editor_swatches_follow_active_theme_mode(self):
+        owner = ThemeEditorOwner()
+        page = ThemeEditorPage(owner)
+
+        owner._tokens = dict(BUILTIN_PRESETS["Emerald"])
+        owner._theme_selections["dark"] = "Emerald"
+        page.sync_theme_from_owner()
+        self.assertEqual(page.theme_tokens, BUILTIN_PRESETS["Emerald"])
+        self.assertEqual(page._active_preset_name, "Emerald")
+
+        owner._theme_mode = "light"
+        owner._tokens = dict(BUILTIN_PRESETS["Violet Light"])
+        owner._theme_selections["light"] = "Violet Light"
+        page.sync_theme_from_owner()
+        self.assertEqual(page.theme_tokens, BUILTIN_PRESETS["Violet Light"])
+        self.assertEqual(page._active_preset_name, "Violet Light")
+
+        owner._theme_mode = "dark"
+        owner._tokens = dict(BUILTIN_PRESETS["Emerald"])
+        page.sync_theme_from_owner()
+        self.assertEqual(page.theme_tokens, BUILTIN_PRESETS["Emerald"])
         page.close()
 
     def test_rainbow_preset_updates_live_preview(self):
