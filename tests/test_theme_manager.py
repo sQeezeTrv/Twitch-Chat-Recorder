@@ -39,8 +39,15 @@ class ThemeManagerTests(unittest.TestCase):
         self.assertTrue(all(value > 1 for value in report.values()))
 
     def test_rainbow_presets_are_available_and_valid(self):
-        expected = {"Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"}
+        expected = {"Red", "Orange", "Yellow", "Blue", "Indigo", "Violet"}
         self.assertTrue(expected.issubset(BUILTIN_PRESETS))
+        self.assertNotIn("Emerald", BUILTIN_PRESETS)
+        self.assertNotIn("Green", BUILTIN_PRESETS)
+        self.assertIn("Green Light", BUILTIN_PRESETS)
+        names = list(BUILTIN_PRESETS)
+        first_light = next(i for i, name in enumerate(names) if name == "Clean Light")
+        self.assertTrue(all("Light" not in name and name != "Clean Light" for name in names[:first_light]))
+        self.assertTrue(all("Light" in name or name == "Clean Light" for name in names[first_light:]))
         for name in expected:
             with self.subTest(name=name):
                 self.assertEqual(set(validate_theme(BUILTIN_PRESETS[name])), set(COLOR_KEYS))
