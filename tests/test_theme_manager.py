@@ -47,6 +47,12 @@ class ThemeManagerTests(unittest.TestCase):
         self.assertIn("Green Light", BUILTIN_PRESETS)
         self.assertIn("Midnight Purple Light", BUILTIN_PRESETS)
         self.assertEqual(set(validate_theme(BUILTIN_PRESETS["Midnight Purple Light"])), set(COLOR_KEYS))
+        violet_light = BUILTIN_PRESETS["Violet Light"]["accent"]
+        violet_red, violet_green, violet_blue = (
+            int(violet_light[index:index + 2], 16) for index in (1, 3, 5)
+        )
+        self.assertGreater(violet_red, violet_blue, "Violet Light should lean pink, not blue-purple")
+        self.assertNotEqual(violet_light, BUILTIN_PRESETS["Midnight Purple Light"]["accent"])
         names = list(BUILTIN_PRESETS)
         first_light = next(i for i, name in enumerate(names) if name == "Clean Light")
         self.assertTrue(all("Light" not in name and name != "Clean Light" for name in names[:first_light]))
