@@ -122,7 +122,14 @@ class RecordingsPanel(QWidget):
         self.reader.set_tokens(tokens)
         for window in self._windows:
             window.reader.set_tokens(tokens)
-        self.refresh()
+        # A palette change does not change the archive. In particular, do not
+        # rescan the directory and rebuild up to 2000 tree rows here.
+        danger = QColor(tokens["danger"])
+        for index in range(self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(index)
+            path = item.data(0, Qt.ItemDataRole.UserRole)
+            if path and path_key(path) in self._active:
+                item.setForeground(0, danger)
 
     def set_dir(self, path: Path) -> None:
         if self.watcher.directories():
