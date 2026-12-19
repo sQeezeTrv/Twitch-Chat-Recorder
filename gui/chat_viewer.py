@@ -422,8 +422,10 @@ class ChatReader(QWidget):
         self._rerender_cursor = None
         self._placeholder = not self._rerender_has_rows
         if self._placeholder:
-            text = "Ничего не найдено." if self.filter.text().strip() else \\
-                "Сообщений пока нет - новые появятся здесь автоматически."
+            text = (
+                "Ничего не найдено." if self.filter.text().strip()
+                else "Сообщений пока нет - новые появятся здесь автоматически."
+            )
             self.view.setHtml(
                 f'<p align="center" style="color:{self._t["muted"]};margin:24px 0">{text}</p>'
             )
