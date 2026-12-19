@@ -50,6 +50,20 @@ BUILTIN_PRESETS = {
         accent_hover="#6ee7b7", accent_text="#082016", accent_soft="#173b2d",
         link="#6ee7b7", selection="#24563f", log_bg="#101a15",
     ),
+    "Red": _with(THEMES["dark"], accent="#fb7185", accent_hover="#fda4af", accent_text="#26070e",
+                 accent_soft="#451b27", link="#fda4af", selection="#713246"),
+    "Orange": _with(THEMES["dark"], accent="#fb923c", accent_hover="#fdba74", accent_text="#281204",
+                    accent_soft="#482a16", link="#fdba74", selection="#70421f"),
+    "Yellow": _with(THEMES["dark"], accent="#facc15", accent_hover="#fde047", accent_text="#241c02",
+                    accent_soft="#40350e", link="#fde047", selection="#67551b"),
+    "Green": _with(THEMES["dark"], accent="#4ade80", accent_hover="#86efac", accent_text="#06200f",
+                   accent_soft="#153b25", link="#86efac", selection="#245b38"),
+    "Blue": _with(THEMES["dark"], accent="#38bdf8", accent_hover="#7dd3fc", accent_text="#061b28",
+                  accent_soft="#12364a", link="#7dd3fc", selection="#24516a"),
+    "Indigo": _with(THEMES["dark"], accent="#818cf8", accent_hover="#a5b4fc", accent_text="#10102b",
+                    accent_soft="#27284f", link="#a5b4fc", selection="#41447c"),
+    "Violet": _with(THEMES["dark"], accent="#c084fc", accent_hover="#d8b4fe", accent_text="#210b32",
+                    accent_soft="#3a2050", link="#d8b4fe", selection="#644080"),
 }
 
 

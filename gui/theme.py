@@ -92,7 +92,7 @@ THEMES = {
 }
 
 QSS = Template("""
-QWidget { color: $text; }
+QWidget { color: $text; font-family: "$font_family"; font-size: $font_size pt; }
 QMainWindow { background: $bg; }
 #Header { background: $surface; border-bottom: 1px solid $border; }
 #AppTitle { font-size: 13pt; font-weight: 600; }

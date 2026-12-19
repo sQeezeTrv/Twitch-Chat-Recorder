@@ -2,7 +2,7 @@ from ._common import *
 from PySide6.QtWidgets import QDialog
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
-from .theme_editor import ThemeEditorDialog
+from .theme_editor import ThemeEditorPage
 from .theme_manager import validate_theme
 from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
@@ -43,6 +43,16 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
                 self._custom_theme_tokens = None
                 self._theme_mode = "system"
         self._tokens = THEMES["light"]
+        self._theme_preferences = {
+            "font_family": str(self.qs.value("theme_font_family", "")),
+            "font_size": int(self.qs.value("theme_font_size", 10)),
+            "glass": self.qs.value("theme_glass", False, type=bool),
+            "glass_opacity": int(self.qs.value("theme_glass_opacity", 82)),
+            "corner_radius": int(self.qs.value("theme_corner_radius", 12)),
+            "density": int(self.qs.value("theme_density", 6)),
+            "background_image": str(self.qs.value("theme_background_image", "")),
+            "background_opacity": int(self.qs.value("theme_background_opacity", 45)),
+        }
         self._icon_idle = make_app_icon()
         self._icon_rec = make_app_icon(rec=True)
 
@@ -156,6 +166,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.workspace = WorkspacePages(self)
         for page in self.workspace.pages.values():
             self.content_stack.addWidget(page)
+        self.theme_editor_page = ThemeEditorPage(self)
+        self.content_stack.addWidget(self.theme_editor_page)
         self.content_stack.addWidget(self.settings_panel)
         self.content_stack.setCurrentWidget(self.dashboard)
 
@@ -218,7 +230,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.search_btn = nav_button("⌕", "Поиск", "Поиск по всему архиву", lambda: self.show_workspace("search"))
         self.reports_btn = nav_button("▤", "Отчёты", "Аналитика отдельных записей", lambda: self.show_workspace("reports"))
         self.archive_btn = nav_button("▣", "Архив", "Размер и целостность записей", lambda: self.show_workspace("archive"))
-        layout.addSpacing(8)
+        self.theme_btn = nav_button("✦", "Оформление", "Темы, цвета, шрифты, стекло и фон приложения", self.show_theme_editor)
         self.settings_btn = nav_button(
             "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
             lambda: self.show_settings_section("app"),
@@ -373,6 +385,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             self.rec_panel.read_path(path)
             self.show_recordings()
             self._show_window()
+
+    def show_theme_editor(self) -> None:
+        self.theme_btn.setChecked(True)
+        self.content_stack.setCurrentWidget(self.theme_editor_page)
 
     def show_settings_section(self, key: str) -> None:
         page = self.settings_pages.get(key)
@@ -627,7 +643,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         action(m, "Следовать теме системы", self.use_system_theme)
         action(m, "Переключить тему", self.toggle_theme, "Ctrl+T")
         m.addSeparator()
-        action(m, "Редактор темы…", self.open_theme_editor)
+        action(m, "Редактор темы…", self.show_theme_editor)
         m.addSeparator()
         action(m, "Поиск по логу", self._focus_log_search, "Ctrl+F")
         action(m, "Очистить лог", self.log_panel.clear, "Ctrl+L")
@@ -663,7 +679,33 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         if getattr(self, "_last_style_theme", None) == name:
             return
         self._last_style_theme = name
-        stylesheet = QSS.substitute(self._tokens, **arrow_images(self._tokens["muted"]))
+        preferences = getattr(self, "_theme_preferences", {})
+        font_family = str(preferences.get("font_family") or QApplication.font().family())
+        font_family = font_family.replace("\\", "").replace('"', "")
+        font_size = max(8, min(24, int(preferences.get("font_size", 10))))
+        stylesheet = QSS.substitute(
+            self._tokens, **arrow_images(self._tokens["muted"]),
+            font_family=font_family, font_size=font_size,
+        )
+        radius = max(0, min(28, int(preferences.get("corner_radius", 12))))
+        density = max(0, min(12, int(preferences.get("density", 6))))
+        pad_y = 4 + density // 3
+        pad_x = 8 + density // 2
+        stylesheet += (
+            f"\\nQFrame#Card, QFrame#StatsMetric, QFrame#StatsSurface, QFrame#StatsHero "
+            f"{{ border-radius: {radius}px; }}"
+            f"\\nQPushButton, QToolButton {{ padding: {pad_y}px {pad_x}px; }}"
+        )
+        if preferences.get("glass", False):
+            surface = QColor(self._tokens["surface"])
+            alpha = max(20, min(95, int(preferences.get("glass_opacity", 82)))) * 255 // 100
+            glass = f"rgba({surface.red()}, {surface.green()}, {surface.blue()}, {alpha})"
+            stylesheet += (
+                f"\\nQFrame#Card, QFrame#StatsMetric, QFrame#StatsSurface, #NavRail, #Header "
+                f"{{ background: {glass}; border: 1px solid rgba(255,255,255,38); }}"
+                f"\\nQFrame#Card:hover, QFrame#StatsMetric:hover "
+                f"{{ background: rgba({surface.red()}, {surface.green()}, {surface.blue()}, {min(255, alpha + 18)}); }}"
+            )
         QApplication.instance().setStyleSheet(stylesheet)
 
     def _apply_responsive_layout(self) -> None:
@@ -707,6 +749,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
         self.dashboard.set_tokens(self._tokens)
+        self.ambient_background.set_background_image(
+            self._theme_preferences.get("background_image", ""),
+            self._theme_preferences.get("background_opacity", 45),
+        )
         self.ambient_background.update()
         theme_is_dark = name == "dark" or (name == "custom" and palette_is_dark(app.palette()))
         self.theme_switch.setCheckedAnimated(theme_is_dark)
@@ -736,23 +782,50 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
         self.dashboard.set_tokens(self._tokens)
+        self.ambient_background.set_background_image(
+            self._theme_preferences.get("background_image", ""),
+            self._theme_preferences.get("background_opacity", 45),
+        )
         self.ambient_background.update()
 
-    def open_theme_editor(self) -> None:
-        original_tokens = dict(self._tokens)
-        original_mode = self._theme_mode
-        dialog = ThemeEditorDialog(self, original_tokens, self._preview_theme_tokens)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self._custom_theme_tokens = validate_theme(dialog.theme_tokens)
-            import json
-            self.qs.setValue("custom_theme_tokens", json.dumps(self._custom_theme_tokens))
-            self._theme_mode = "custom"
-            self.qs.setValue("theme", "custom")
-            self.apply_theme()
-            self.statusBar().showMessage("Пользовательская тема сохранена", 4000)
-        else:
-            self._theme_mode = original_mode
-            self.apply_theme()
+    def preview_theme_editor(self, tokens: dict, preferences: dict) -> None:
+        """Apply temporary editor changes to the entire application."""
+        self._custom_theme_tokens = validate_theme(tokens)
+        self._theme_mode = "custom"
+        self._theme_preferences = dict(preferences)
+        self._last_style_theme = None
+        self.apply_theme()
+
+    def save_theme_editor(self, tokens: dict, preferences: dict) -> None:
+        import json
+        self.preview_theme_editor(tokens, preferences)
+        self.qs.setValue("custom_theme_tokens", json.dumps(self._custom_theme_tokens))
+        self.qs.setValue("theme", "custom")
+        for key, setting in (
+            ("font_family", "theme_font_family"), ("font_size", "theme_font_size"),
+            ("glass", "theme_glass"), ("glass_opacity", "theme_glass_opacity"),
+            ("corner_radius", "theme_corner_radius"), ("density", "theme_density"),
+            ("background_image", "theme_background_image"),
+            ("background_opacity", "theme_background_opacity"),
+        ):
+            self.qs.setValue(setting, self._theme_preferences[key])
+
+    def reset_theme_factory(self) -> None:
+        """Restore the same clean system-following appearance used on first launch."""
+        for key in (
+            "custom_theme_tokens", "theme_profiles", "theme_font_family", "theme_font_size",
+            "theme_glass", "theme_glass_opacity", "theme_corner_radius", "theme_density",
+            "theme_background_image", "theme_background_opacity",
+        ):
+            self.qs.remove(key)
+        self._theme_mode = "system"
+        self.qs.setValue("theme", "system")
+        self._custom_theme_tokens = None
+        self._theme_preferences = {
+            "font_family": "", "font_size": 10, "glass": False, "glass_opacity": 82,
+            "corner_radius": 12, "density": 6, "background_image": "", "background_opacity": 45,
+        }
+        self.apply_theme()
 
     def toggle_theme(self) -> None:
         current = self._effective_theme()

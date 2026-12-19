@@ -1,13 +1,14 @@
-"""A small live-preview theme editor for the desktop application."""
+"""Full-page theme browser and visual customization controls."""
 from __future__ import annotations
 
 import json
 
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QComboBox, QColorDialog, QDialog, QDialogButtonBox, QFileDialog,
-    QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
-    QWidget, QInputDialog,
+    QCheckBox, QColorDialog, QFileDialog, QFontComboBox, QFormLayout,
+    QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
+    QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget, QInputDialog, QComboBox,
 )
 
 from ._common import *
@@ -26,108 +27,285 @@ LABELS = {
 }
 
 
-class ThemeEditorDialog(QDialog):
-    def __init__(self, parent, initial_tokens: dict, preview_callback):
-        super().__init__(parent)
-        self.setWindowTitle("Редактор темы")
-        self.setMinimumWidth(520)
-        self._preview_callback = preview_callback
-        self._initial = validate_theme(initial_tokens)
-        self.theme_tokens = dict(self._initial)
-        self._buttons = {}
-        self._settings = QSettings(ORG_NAME, "gui")
-        self._profiles = self._read_profiles()
-        root = QVBoxLayout(self)
-        root.addWidget(QLabel("Выбери готовую тему или настрой отдельные цвета. Изменения видны сразу."))
+class ThemeEditorPage(QWidget):
+    """A persistent, live-preview visual editor hosted as a first-class app page."""
 
-        preset_row = QHBoxLayout()
-        preset_row.addWidget(QLabel("Пресет"))
-        self.preset = QComboBox()
-        self._refresh_preset_list()
-        preset_row.addWidget(self.preset, 1)
-        root.addLayout(preset_row)
-        self.preset.currentTextChanged.connect(self._load_preset)
+    def __init__(self, owner):
+        super().__init__()
+        self.owner = owner
+        self.settings = QSettings(ORG_NAME, "gui")
+        self.theme_tokens = validate_theme(owner._tokens)
+        self.preferences = dict(owner._theme_preferences)
+        self._color_buttons = {}
+        root = QVBoxLayout(self)
+        root.setContentsMargins(22, 18, 22, 18)
+        root.setSpacing(12)
+
+        title = QLabel("Оформление")
+        title.setObjectName("SettingsPageTitle")
+        subtitle = QLabel("Полностью настрой внешний вид приложения. Предпросмотр применяется сразу.")
+        subtitle.setWordWrap(True)
+        root.addWidget(title)
+        root.addWidget(subtitle)
+
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("SettingsTabs")
+        root.addWidget(self.tabs, 1)
+        self._build_presets_tab()
+        self._build_editor_tab()
+
+    def _build_presets_tab(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(4, 12, 4, 4)
+        layout.setSpacing(12)
+        intro = QLabel("Готовые цветовые схемы. Выбор темы сразу меняет оформление всего приложения.")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        self.profile_combo = QComboBox()
+        self._refresh_profiles()
+        self.profile_combo.currentTextChanged.connect(self._load_profile)
+        profile_row = QHBoxLayout()
+        profile_row.addWidget(QLabel("Мои темы"))
+        profile_row.addWidget(self.profile_combo, 1)
+        save_profile = QPushButton("Сохранить текущую как профиль")
+        delete_profile = QPushButton("Удалить профиль")
+        save_profile.clicked.connect(self._save_profile)
+        delete_profile.clicked.connect(self._delete_profile)
+        profile_row.addWidget(save_profile)
+        profile_row.addWidget(delete_profile)
+        layout.addLayout(profile_row)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        form_widget = QWidget()
-        form = QFormLayout(form_widget)
+        host = QWidget()
+        grid = QGridLayout(host)
+        grid.setContentsMargins(4, 4, 4, 4)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        for index, (name, tokens) in enumerate(BUILTIN_PRESETS.items()):
+            button = QPushButton(name)
+            button.setMinimumHeight(74)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(
+                f"QPushButton {{ background: {tokens['surface']}; color: {tokens['text']}; "
+                f"border: 1px solid {tokens['border_strong']}; border-bottom: 5px solid {tokens['accent']}; "
+                "border-radius: 12px; padding: 12px; font-weight: 650; }"
+                f"QPushButton:hover {{ background: {tokens['surface_alt']}; border-color: {tokens['accent']}; }}"
+            )
+            button.clicked.connect(lambda checked=False, key=name: self._select_preset(key))
+            grid.addWidget(button, index // 3, index % 3)
+        scroll.setWidget(host)
+        layout.addWidget(scroll, 1)
+        self.tabs.addTab(page, "Готовые темы")
+
+    def _build_editor_tab(self):
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(4, 12, 4, 4)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        host = QWidget()
+        layout = QVBoxLayout(host)
+        layout.setSpacing(14)
+
+        colors_frame = QFrame()
+        colors_frame.setObjectName("Card")
+        colors_layout = QVBoxLayout(colors_frame)
+        colors_layout.addWidget(QLabel("ЦВЕТА И ЭЛЕМЕНТЫ"))
+        colors_form = QFormLayout()
         for key in COLOR_KEYS:
             button = QPushButton()
             button.setMinimumWidth(150)
             button.clicked.connect(lambda checked=False, token=key: self._choose_color(token))
-            self._buttons[key] = button
-            form.addRow(LABELS.get(key, key), button)
-        scroll.setWidget(form_widget)
-        root.addWidget(scroll, 1)
+            self._color_buttons[key] = button
+            colors_form.addRow(LABELS.get(key, key), button)
+        colors_layout.addLayout(colors_form)
+        layout.addWidget(colors_frame)
+
+        font_frame = QFrame()
+        font_frame.setObjectName("Card")
+        font_layout = QFormLayout(font_frame)
+        self.font_family = QFontComboBox()
+        current_family = self.preferences.get("font_family", "")
+        if current_family:
+            self.font_family.setCurrentFont(QFont(current_family))
+        self.font_size = QSpinBox()
+        self.font_size.setRange(8, 24)
+        self.font_size.setSuffix(" pt")
+        self.font_size.setValue(int(self.preferences.get("font_size", 10)))
+        font_layout.addRow("Шрифт всего приложения", self.font_family)
+        font_layout.addRow("Размер текста", self.font_size)
+        layout.addWidget(font_frame)
+
+        glass_frame = QFrame()
+        glass_frame.setObjectName("Card")
+        glass_form = QFormLayout(glass_frame)
+        self.glass_enabled = QCheckBox("Включить эффект жидкого стекла")
+        self.glass_enabled.setChecked(bool(self.preferences.get("glass", False)))
+        self.glass_opacity = self._slider(20, 95, int(self.preferences.get("glass_opacity", 82)))
+        self.corner_radius = self._slider(0, 28, int(self.preferences.get("corner_radius", 12)))
+        self.density = self._slider(0, 12, int(self.preferences.get("density", 6)))
+        glass_form.addRow(self.glass_enabled)
+        glass_form.addRow("Непрозрачность карточек", self.glass_opacity)
+        glass_form.addRow("Скругление углов", self.corner_radius)
+        glass_form.addRow("Плотность интерфейса", self.density)
+        layout.addWidget(glass_frame)
+
+        background_frame = QFrame()
+        background_frame.setObjectName("Card")
+        background_form = QFormLayout(background_frame)
+        self.background_path = QLabel(self.preferences.get("background_image", "") or "Фоновое изображение не выбрано")
+        self.background_path.setWordWrap(True)
+        choose_bg = QPushButton("Выбрать изображение…")
+        clear_bg = QPushButton("Убрать изображение")
+        bg_buttons = QHBoxLayout()
+        bg_buttons.addWidget(choose_bg)
+        bg_buttons.addWidget(clear_bg)
+        bg_buttons.addStretch(1)
+        self.background_opacity = self._slider(0, 100, int(self.preferences.get("background_opacity", 45)))
+        background_form.addRow("Изображение", self.background_path)
+        background_form.addRow(bg_buttons)
+        background_form.addRow("Видимость изображения", self.background_opacity)
+        choose_bg.clicked.connect(self._choose_background)
+        clear_bg.clicked.connect(self._clear_background)
+        layout.addWidget(background_frame)
+
+        actions = QHBoxLayout()
+        import_btn = QPushButton("Импорт темы JSON")
+        export_btn = QPushButton("Экспорт темы JSON")
+        save_btn = QPushButton("Сохранить оформление")
+        save_btn.setProperty("kind", "primary")
+        reset_btn = QPushButton("Сбросить всё к исходному виду")
+        reset_btn.setProperty("kind", "danger")
+        import_btn.clicked.connect(self._import_json)
+        export_btn.clicked.connect(self._export_json)
+        save_btn.clicked.connect(self._save)
+        reset_btn.clicked.connect(self._reset_factory)
+        actions.addWidget(import_btn)
+        actions.addWidget(export_btn)
+        actions.addStretch(1)
+        actions.addWidget(reset_btn)
+        actions.addWidget(save_btn)
+        layout.addLayout(actions)
 
         self.contrast_label = QLabel()
         self.contrast_label.setWordWrap(True)
-        root.addWidget(self.contrast_label)
+        layout.addWidget(self.contrast_label)
+        scroll.setWidget(host)
+        outer.addWidget(scroll, 1)
+        self.tabs.addTab(page, "Полный редактор")
 
-        actions = QHBoxLayout()
-        import_btn = QPushButton("Импорт JSON")
-        export_btn = QPushButton("Экспорт JSON")
-        import_btn.clicked.connect(self._import_json)
-        export_btn.clicked.connect(self._export_json)
-        save_profile_btn = QPushButton("Сохранить профиль")
-        delete_profile_btn = QPushButton("Удалить профиль")
-        save_profile_btn.clicked.connect(self._save_profile)
-        delete_profile_btn.clicked.connect(self._delete_profile)
-        actions.addWidget(save_profile_btn)
-        actions.addWidget(delete_profile_btn)
-        actions.addWidget(import_btn)
-        actions.addWidget(export_btn)
-        root.addLayout(actions)
+        for control in (self.font_family, self.font_size, self.glass_enabled,
+                        self.glass_opacity, self.corner_radius, self.density,
+                        self.background_opacity):
+            signal = getattr(control, "currentFontChanged", None) or getattr(control, "valueChanged", None) or getattr(control, "toggled", None)
+            if signal is not None:
+                signal.connect(self._preferences_changed)
+        self._refresh_colors()
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+    @staticmethod
+    def _slider(minimum, maximum, value):
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(minimum, maximum)
+        slider.setValue(max(minimum, min(maximum, value)))
+        slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        slider.setTickInterval(max(1, (maximum - minimum) // 5))
+        return slider
+
+    def _read_preferences(self):
+        return {
+            "font_family": self.font_family.currentFont().family(),
+            "font_size": self.font_size.value(),
+            "glass": self.glass_enabled.isChecked(),
+            "glass_opacity": self.glass_opacity.value(),
+            "corner_radius": self.corner_radius.value(),
+            "density": self.density.value(),
+            "background_image": str(self.preferences.get("background_image", "")),
+            "background_opacity": self.background_opacity.value(),
+        }
+
+    def _preview(self):
+        self.preferences = self._read_preferences()
+        self.owner.preview_theme_editor(self.theme_tokens, self.preferences)
+
+    def _preferences_changed(self, *_):
+        self._preview()
+
+    def _select_preset(self, name):
+        self.theme_tokens = dict(BUILTIN_PRESETS[name])
+        self._refresh_colors()
+        self._preview()
+        self.tabs.setCurrentIndex(1)
+
+    def _choose_color(self, key):
+        color = QColorDialog.getColor(QColor(self.theme_tokens[key]), self, LABELS.get(key, key))
+        if color.isValid():
+            self.theme_tokens[key] = color.name().lower()
+            self._refresh_colors()
+            self._preview()
+
+    def _refresh_colors(self):
+        for key, button in self._color_buttons.items():
+            color = self.theme_tokens[key]
+            button.setText(color.upper())
+            foreground = "#ffffff" if QColor(color).lightness() < 135 else "#111111"
+            button.setStyleSheet(f"background-color: {color}; color: {foreground};")
+        report = theme_contrast_report(self.theme_tokens)
+        warnings = []
+        for label, key in (("основной текст", "text"), ("вторичный текст", "muted"), ("текст на акценте", "accent")):
+            if report[key] < 4.5:
+                warnings.append(label)
+        suffix = (" Низкий контраст: " + ", ".join(warnings) + ".") if warnings else " Контраст основных элементов соответствует ориентиру WCAG AA."
+        self.contrast_label.setText(
+            f"Контраст: текст {report['text']:.2f}:1 · вторичный {report['muted']:.2f}:1 · "
+            f"текст на акценте {report['accent']:.2f}:1." + suffix
         )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
-        self._refresh()
 
-    def _read_profiles(self) -> dict:
+    def _choose_background(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Фоновое изображение", "", "Изображения (*.png *.jpg *.jpeg *.webp *.bmp)"
+        )
+        if path:
+            self.preferences["background_image"] = path
+            self.background_path.setText(path)
+            self._preview()
+
+    def _clear_background(self):
+        self.preferences["background_image"] = ""
+        self.background_path.setText("Фоновое изображение не выбрано")
+        self._preview()
+
+    def _refresh_profiles(self, selected=""):
+        self.profile_combo.blockSignals(True)
+        self.profile_combo.clear()
+        self.profile_combo.addItem("Выбери сохранённую тему")
+        raw = self.settings.value("theme_profiles", "{}")
         try:
-            raw = self._settings.value("theme_profiles", "{}")
-            parsed = json.loads(str(raw)) if raw else {}
-            if not isinstance(parsed, dict):
-                return {}
-            profiles = {}
-            for name, tokens in parsed.items():
-                try:
-                    profiles[str(name)] = validate_theme(tokens)
-                except ValueError:
-                    continue
-            return profiles
+            profiles = json.loads(str(raw)) if raw else {}
         except (ValueError, TypeError):
-            return {}
-
-    def _refresh_preset_list(self, selected: str | None = None) -> None:
-        self.preset.blockSignals(True)
-        self.preset.clear()
-        self.preset.addItems(BUILTIN_PRESETS.keys())
-        if self._profiles:
-            self.preset.insertSeparator(self.preset.count())
-            for name in sorted(self._profiles):
-                self.preset.addItem(name)
+            profiles = {}
+        if isinstance(profiles, dict):
+            for name in sorted(profiles):
+                self.profile_combo.addItem(name)
         if selected:
-            index = self.preset.findText(selected)
-            if index >= 0:
-                self.preset.setCurrentIndex(index)
-        self.preset.blockSignals(False)
+            self.profile_combo.setCurrentText(selected)
+        self.profile_combo.blockSignals(False)
 
-    def _load_preset(self, name: str) -> None:
-        if name in BUILTIN_PRESETS:
-            self.theme_tokens = dict(BUILTIN_PRESETS[name])
-        elif name in self._profiles:
-            self.theme_tokens = dict(self._profiles[name])
-        else:
+    def _load_profile(self, name):
+        if not name or name == "Выбери сохранённую тему":
             return
-        self._refresh(preview=True)
+        try:
+            raw = json.loads(str(self.settings.value("theme_profiles", "{}")))
+            self.theme_tokens = validate_theme(raw[name])
+        except (KeyError, ValueError, TypeError):
+            return
+        self._refresh_colors()
+        self._preview()
+        self.tabs.setCurrentIndex(1)
 
-    def _save_profile(self) -> None:
+    def _save_profile(self):
         name, accepted = QInputDialog.getText(self, "Сохранить профиль", "Название темы:")
         name = name.strip()
         if not accepted or not name:
@@ -135,65 +313,72 @@ class ThemeEditorDialog(QDialog):
         if name in BUILTIN_PRESETS:
             QMessageBox.information(self, "Название занято", "Это имя зарезервировано для встроенной темы.")
             return
-        self._profiles[name] = validate_theme(self.theme_tokens)
-        self._settings.setValue("theme_profiles", json.dumps(self._profiles, ensure_ascii=False))
-        self._refresh_preset_list(name)
+        try:
+            profiles = json.loads(str(self.settings.value("theme_profiles", "{}")) or "{}")
+        except (ValueError, TypeError):
+            profiles = {}
+        profiles[name] = validate_theme(self.theme_tokens)
+        self.settings.setValue("theme_profiles", json.dumps(profiles, ensure_ascii=False))
+        self._refresh_profiles(name)
 
-    def _delete_profile(self) -> None:
-        name = self.preset.currentText()
-        if name not in self._profiles:
-            QMessageBox.information(self, "Удаление профиля", "Выбери пользовательский профиль темы.")
+    def _delete_profile(self):
+        name = self.profile_combo.currentText()
+        if name == "Выбери сохранённую тему":
             return
-        answer = QMessageBox.question(self, "Удалить профиль", f"Удалить тему «{name}»?")
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        self._profiles.pop(name, None)
-        self._settings.setValue("theme_profiles", json.dumps(self._profiles, ensure_ascii=False))
-        self._refresh_preset_list()
-        self._refresh(preview=True)
+        try:
+            profiles = json.loads(str(self.settings.value("theme_profiles", "{}")) or "{}")
+        except (ValueError, TypeError):
+            profiles = {}
+        profiles.pop(name, None)
+        self.settings.setValue("theme_profiles", json.dumps(profiles, ensure_ascii=False))
+        self._refresh_profiles()
 
-    def _choose_color(self, key: str) -> None:
-        color = QColorDialog.getColor(QColor(self.theme_tokens[key]), self, LABELS.get(key, key))
-        if color.isValid():
-            self.theme_tokens[key] = color.name().lower()
-            self._refresh(preview=True)
-
-    def _refresh(self, preview: bool = False) -> None:
-        for key, button in self._buttons.items():
-            color = self.theme_tokens[key]
-            button.setText(color.upper())
-            button.setStyleSheet(
-                f"background-color: {color}; color: "
-                f"{'#ffffff' if QColor(color).lightness() < 135 else '#111111'};"
-            )
-        report = theme_contrast_report(self.theme_tokens)
-        self.contrast_label.setText(
-            "Контраст (WCAG): текст "
-            f"{report['text']:.2f}:1, вторичный текст {report['muted']:.2f}:1, "
-            f"текст на акценте {report['accent']:.2f}:1. "
-            "Для обычного текста ориентир — 4.5:1."
-        )
-        if preview:
-            self._preview_callback(dict(self.theme_tokens))
-
-    def _import_json(self) -> None:
+    def _import_json(self):
         path, _ = QFileDialog.getOpenFileName(self, "Импорт темы", "", "JSON (*.json)")
         if not path:
             return
         try:
-            with open(path, "r", encoding="utf-8") as file:
-                self.theme_tokens = validate_theme(json.load(file))
-        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-            QMessageBox.warning(self, "Не удалось импортировать тему", str(exc))
+            with open(path, "r", encoding="utf-8") as stream:
+                self.theme_tokens = validate_theme(json.load(stream))
+        except (OSError, ValueError, TypeError) as exc:
+            QMessageBox.warning(self, "Импорт темы", str(exc))
             return
-        self._refresh(preview=True)
+        self._refresh_colors()
+        self._preview()
 
-    def _export_json(self) -> None:
+    def _export_json(self):
         path, _ = QFileDialog.getSaveFileName(self, "Экспорт темы", "my-theme.json", "JSON (*.json)")
         if not path:
             return
         try:
-            with open(path, "w", encoding="utf-8") as file:
-                json.dump(self.theme_tokens, file, ensure_ascii=False, indent=2)
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(self.theme_tokens, stream, ensure_ascii=False, indent=2)
         except OSError as exc:
-            QMessageBox.warning(self, "Не удалось экспортировать тему", str(exc))
+            QMessageBox.warning(self, "Экспорт темы", str(exc))
+
+    def _save(self):
+        self.preferences = self._read_preferences()
+        self.owner.save_theme_editor(self.theme_tokens, self.preferences)
+        self.owner.statusBar().showMessage("Оформление сохранено", 4000)
+
+    def _reset_factory(self):
+        answer = QMessageBox.question(
+            self, "Сброс оформления",
+            "Вернуть все визуальные настройки к исходным? Пользовательские профили тем тоже будут удалены.",
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.owner.reset_theme_factory()
+        self.theme_tokens = dict(self.owner._tokens)
+        self.preferences = dict(self.owner._theme_preferences)
+        self.font_family.setCurrentFont(QFont(self.preferences.get("font_family") or QApplication.font().family()))
+        self.font_size.setValue(int(self.preferences.get("font_size", 10)))
+        self.glass_enabled.setChecked(bool(self.preferences.get("glass", False)))
+        self.glass_opacity.setValue(int(self.preferences.get("glass_opacity", 82)))
+        self.corner_radius.setValue(int(self.preferences.get("corner_radius", 12)))
+        self.density.setValue(int(self.preferences.get("density", 6)))
+        self.background_opacity.setValue(int(self.preferences.get("background_opacity", 45)))
+        self.background_path.setText("Фоновое изображение не выбрано")
+        self._refresh_profiles()
+        self._refresh_colors()
+        self.owner.preview_theme_editor(self.theme_tokens, self.preferences)

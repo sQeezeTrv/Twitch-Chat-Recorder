@@ -5,7 +5,7 @@ import math
 import time
 
 from PySide6.QtCore import Qt, QTimer, QPointF
-from PySide6.QtGui import QColor, QPainter, QPalette, QRadialGradient, QPen
+from PySide6.QtGui import QColor, QPainter, QPalette, QRadialGradient, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 
@@ -19,6 +19,8 @@ class AmbientBackground(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._phase = 0.0
+        self._background_pixmap = QPixmap()
+        self._background_opacity = 45
         self._last_tick = time.monotonic()
         self._timer = QTimer(self)
         self._timer.setInterval(40)
@@ -58,6 +60,12 @@ class AmbientBackground(QWidget):
             self._last_tick = time.monotonic()
             self._timer.start()
 
+    def set_background_image(self, path: str = "", opacity: int = 45) -> None:
+        """Set an optional wallpaper; an empty path restores the animated-only background."""
+        self._background_pixmap = QPixmap(path) if path else QPixmap()
+        self._background_opacity = max(0, min(100, int(opacity)))
+        self.update()
+
     def _advance(self):
         now = time.monotonic()
         delta = min(0.08, max(0.0, now - self._last_tick))
@@ -75,6 +83,22 @@ class AmbientBackground(QWidget):
         dark = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
         accent = self.palette().color(QPalette.ColorRole.Highlight)
         radius = max(240.0, min(width, height) * 0.88)
+
+        if not self._background_pixmap.isNull() and self._background_opacity:
+            scaled = self._background_pixmap.scaled(
+                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            crop_x = max(0, (scaled.width() - width) // 2)
+            crop_y = max(0, (scaled.height() - height) // 2)
+            painter.setOpacity(self._background_opacity / 100.0)
+            painter.drawPixmap(self.rect(), scaled, scaled.rect().adjusted(
+                crop_x, crop_y, -crop_x, -crop_y
+            ))
+            painter.setOpacity(1.0)
+            veil = QColor(self.palette().color(QPalette.ColorRole.Window))
+            veil.setAlpha(105 if dark else 55)
+            painter.fillRect(self.rect(), veil)
 
         if dark:
             # Keep the familiar violet glow anchored in the upper-left corner.
