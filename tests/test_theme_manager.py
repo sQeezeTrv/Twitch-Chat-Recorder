@@ -1,32 +1,49 @@
+from __future__ import annotations
+
+import os
 import unittest
 
-from gui.theme_manager import BUILTIN_PRESETS, COLOR_KEYS, validate_theme, theme_contrast_report
+from gui.theme import THEMES
+from gui.theme_manager import BUILTIN_PRESETS, COLOR_KEYS, contrast_ratio, theme_contrast_report, validate_theme
 
 
 class ThemeManagerTests(unittest.TestCase):
-    def test_all_rainbow_presets_are_available(self):
-        expected = {"Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"}
-        self.assertTrue(expected.issubset(BUILTIN_PRESETS))
-        for name in expected:
-            self.assertEqual(set(validate_theme(BUILTIN_PRESETS[name])), set(COLOR_KEYS))
+    def test_builtin_presets_have_all_valid_tokens(self):
+        self.assertEqual(set(COLOR_KEYS), set(THEMES["dark"]))
+        for name, preset in BUILTIN_PRESETS.items():
+            with self.subTest(name=name):
+                clean = validate_theme(preset)
+                self.assertEqual(set(clean), set(COLOR_KEYS))
+                self.assertTrue(all(value.startswith("#") and len(value) == 7 for value in clean.values()))
 
-    def test_theme_validation_rejects_missing_or_invalid_colors(self):
+    def test_validate_theme_rejects_missing_and_invalid_colors(self):
         with self.assertRaises(ValueError):
-            validate_theme({})
-        invalid = dict(BUILTIN_PRESETS["Red"])
-        invalid["accent"] = "red"
+            validate_theme({"bg": "#000000"})
+        invalid = dict(THEMES["dark"])
+        invalid["accent"] = "purple"
         with self.assertRaises(ValueError):
             validate_theme(invalid)
 
-    def test_theme_validation_normalizes_hex_case(self):
-        theme = dict(BUILTIN_PRESETS["Blue"])
-        theme["accent"] = "#ABCDEF"
-        self.assertEqual(validate_theme(theme)["accent"], "#abcdef")
+    def test_validate_theme_returns_independent_normalized_copy(self):
+        source = dict(THEMES["dark"])
+        source["accent"] = "#ABCDEF"
+        result = validate_theme(source)
+        self.assertEqual(result["accent"], "#abcdef")
+        result["accent"] = "#000000"
+        self.assertEqual(source["accent"], "#ABCDEF")
 
-    def test_contrast_report_returns_all_expected_pairs(self):
-        report = theme_contrast_report(BUILTIN_PRESETS["Midnight Purple"])
+    def test_contrast_ratio_and_report(self):
+        self.assertAlmostEqual(contrast_ratio("#000000", "#ffffff"), 21.0, places=2)
+        report = theme_contrast_report(THEMES["dark"])
         self.assertEqual(set(report), {"text", "muted", "accent"})
-        self.assertTrue(all(value >= 1.0 for value in report.values()))
+        self.assertTrue(all(value > 1 for value in report.values()))
+
+    def test_rainbow_presets_are_available_and_valid(self):
+        expected = {"Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"}
+        self.assertTrue(expected.issubset(BUILTIN_PRESETS))
+        for name in expected:
+            with self.subTest(name=name):
+                self.assertEqual(set(validate_theme(BUILTIN_PRESETS[name])), set(COLOR_KEYS))
 
 
 if __name__ == "__main__":

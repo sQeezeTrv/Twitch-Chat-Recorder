@@ -237,7 +237,6 @@ class ThemeEditorPage(QWidget):
         self.theme_tokens = dict(BUILTIN_PRESETS[name])
         self._refresh_colors()
         self._preview()
-        self.tabs.setCurrentIndex(1)
 
     def _choose_color(self, key):
         color = QColorDialog.getColor(QColor(self.theme_tokens[key]), self, LABELS.get(key, key))
@@ -287,7 +286,7 @@ class ThemeEditorPage(QWidget):
         except (ValueError, TypeError):
             profiles = {}
         if isinstance(profiles, dict):
-            for name in sorted(profiles):
+            for name in sorted(str(item) for item in profiles):
                 self.profile_combo.addItem(name)
         if selected:
             self.profile_combo.setCurrentText(selected)
@@ -303,7 +302,6 @@ class ThemeEditorPage(QWidget):
             return
         self._refresh_colors()
         self._preview()
-        self.tabs.setCurrentIndex(1)
 
     def _save_profile(self):
         name, accepted = QInputDialog.getText(self, "Сохранить профиль", "Название темы:")
@@ -317,6 +315,8 @@ class ThemeEditorPage(QWidget):
             profiles = json.loads(str(self.settings.value("theme_profiles", "{}")) or "{}")
         except (ValueError, TypeError):
             profiles = {}
+        if not isinstance(profiles, dict):
+            profiles = {}
         profiles[name] = validate_theme(self.theme_tokens)
         self.settings.setValue("theme_profiles", json.dumps(profiles, ensure_ascii=False))
         self._refresh_profiles(name)
@@ -328,6 +328,8 @@ class ThemeEditorPage(QWidget):
         try:
             profiles = json.loads(str(self.settings.value("theme_profiles", "{}")) or "{}")
         except (ValueError, TypeError):
+            profiles = {}
+        if not isinstance(profiles, dict):
             profiles = {}
         profiles.pop(name, None)
         self.settings.setValue("theme_profiles", json.dumps(profiles, ensure_ascii=False))
