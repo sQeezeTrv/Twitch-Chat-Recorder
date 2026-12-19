@@ -873,7 +873,7 @@ class ExportPage(Page):
             if kind == "txt":
                 with open(target, "w", encoding="utf-8") as stream:
                     for message in selected_messages():
-                        stream.write(f"[{message.stamp:%Y-%m-%d %H:%M:%S}] {message.user}: {message.text}\\n")
+                        stream.write(f"[{message.stamp:%Y-%m-%d %H:%M:%S}] {message.user}: {message.text}\n")
                         count += 1
             elif kind == "csv":
                 with open(target, "w", newline="", encoding="utf-8-sig") as stream:
@@ -884,17 +884,17 @@ class ExportPage(Page):
                         count += 1
             else:
                 with open(target, "w", encoding="utf-8") as stream:
-                    stream.write("[\\n")
+                    stream.write("[\n")
                     first = True
                     for message in selected_messages():
                         if not first:
-                            stream.write(",\\n")
+                            stream.write(",\n")
                         json.dump({"timestamp": message.stamp.isoformat(sep=" "),
                                    "user": message.user, "message": message.text},
                                   stream, ensure_ascii=False)
                         first = False
                         count += 1
-                    stream.write("\\n]\\n")
+                    stream.write("\n]\n")
         except OSError as exc:
             QMessageBox.critical(self, "Экспорт", f"Не удалось сохранить файл:\n{exc}")
             return
