@@ -205,17 +205,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.moments_btn = nav_button("◆", "Моменты", "Личные маркеры интересных моментов", self.show_moments)
         self.search_btn = nav_button("⌕", "Поиск", "Поиск по всему архиву", lambda: self.show_workspace("search"))
         self.reports_btn = nav_button("▤", "Отчёты", "Аналитика отдельных записей", lambda: self.show_workspace("reports"))
-        self.replay_btn = nav_button("▷", "Повтор", "Воспроизведение записанного чата", lambda: self.show_workspace("replay"))
         self.archive_btn = nav_button("▣", "Архив", "Размер и целостность записей", lambda: self.show_workspace("archive"))
-        self.tools_btn = nav_button("⚒", "Инструменты", "Сравнение, заметки, мониторинг и экспорт", lambda: self.show_workspace("compare"))
-        self.tools_menu = QMenu(self.tools_btn)
-        self._tool_workspace_keys = {"compare", "events", "monitor", "export"}
-        for label, key in (("Сравнение стримов", "compare"), ("Заметки к записям", "events"),
-                           ("Мониторинг", "monitor"), ("Экспорт", "export")):
-            action = self.tools_menu.addAction(label)
-            action.triggered.connect(lambda checked=False, page_key=key: self.show_workspace(page_key))
-        self.tools_btn.setMenu(self.tools_menu)
-        self.tools_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         layout.addSpacing(8)
         self.settings_btn = nav_button(
             "⚙", "Настройки", "Записи чата, приложение Twitch, аккаунты и авторизация",
@@ -358,12 +348,9 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             self._show_window()
 
     def show_workspace(self, key: str) -> None:
-        if key in getattr(self, "_tool_workspace_keys", set()):
-            self.tools_btn.setChecked(True)
-        else:
-            button = getattr(self, f"{key}_btn", None)
-            if button is not None:
-                button.setChecked(True)
+        button = getattr(self, f"{key}_btn", None)
+        if button is not None:
+            button.setChecked(True)
         page = self.workspace.pages.get(key)
         if page is not None:
             self.content_stack.setCurrentWidget(page)

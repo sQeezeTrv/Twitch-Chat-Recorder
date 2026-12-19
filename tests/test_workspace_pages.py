@@ -71,11 +71,12 @@ class WorkspacePageTests(unittest.TestCase):
         pages = WorkspacePages(self.owner)
         self.assertEqual(
             set(pages.pages),
-            {"participants", "search", "reports", "replay", "compare", "archive", "events", "monitor", "export"},
+            {"participants", "search", "reports", "archive"},
         )
         pages.refresh("reports")
         pages.refresh("archive")
         pages.refresh("search")
+        pages.refresh("participants")
         self.assertEqual(pages.pages["reports"].file.count(), 1)
         self.assertEqual(pages.pages["archive"].metrics[0][0].text(), "1")
         for page in pages.pages.values():
