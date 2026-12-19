@@ -116,6 +116,15 @@ class ChatReader(QWidget):
         self._filter_timer.timeout.connect(self.rerender)
         self._badge_timer = QTimer(self, singleShot=True, interval=300)
         self._badge_timer.timeout.connect(lambda: self.rerender(keep_scroll=True))
+        self._rerender_timer = QTimer(self, interval=0)
+        self._rerender_timer.timeout.connect(self._render_batch)
+        self._rerender_pending = []
+        self._rerender_index = 0
+        self._rerender_cursor = None
+        self._rerender_has_rows = False
+        self._rerender_keep_scroll = False
+        self._rerender_saved_scroll = 0
+        self._rerender_at_bottom = True
         badges().changed.connect(self._on_badges_loaded)
 
         self.back_btn.clicked.connect(lambda: self.back_requested.emit())
@@ -357,28 +366,68 @@ class ChatReader(QWidget):
         return super().eventFilter(obj, event)
 
     def rerender(self, keep_scroll: bool = False) -> None:
+        """Rebuild the visible chat in bounded batches to keep the UI responsive."""
+        self._rerender_timer.stop()
         self._render_date = None
         self._badges_missing = False
         bar = self.view.verticalScrollBar()
-        saved, at_bottom = bar.value(), bar.value() >= bar.maximum() - 4
-        rows = []
-        for line in self._lines:
-            if self._matches(line):
-                for chunk, center in self._render(line):
-                    rows.append(f'<p align="center" style="margin:6px 0">{chunk}</p>' if center
-                                else f"<div>{chunk}</div>")
-        self._placeholder = not rows
-        if not rows:
-            text = "Ничего не найдено." if self.filter.text().strip() else \
+        self._rerender_saved_scroll = bar.value()
+        self._rerender_at_bottom = bar.value() >= bar.maximum() - 4
+        self._rerender_keep_scroll = keep_scroll
+        self._rerender_pending = list(self._lines)
+        self._rerender_index = 0
+        self._rerender_has_rows = False
+        self.view.clear()
+        self._rerender_cursor = QTextCursor(self.view.document())
+        self._rerender_timer.start()
+
+    def _render_batch(self) -> None:
+        """Render at most 100 source lines per event-loop iteration."""
+        stop = min(self._rerender_index + 100, len(self._rerender_pending))
+        doc = self.view.document()
+        cursor = self._rerender_cursor
+        while self._rerender_index < stop:
+            line = self._rerender_pending[self._rerender_index]
+            self._rerender_index += 1
+            if not self._matches(line):
+                continue
+            for chunk, center in self._render(line):
+                fmt = QTextBlockFormat()
+                if center:
+                    fmt.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+                    fmt.setTopMargin(6)
+                    fmt.setBottomMargin(6)
+                if doc.isEmpty():
+                    cursor.setBlockFormat(fmt)
+                else:
+                    cursor.insertBlock(fmt, QTextCharFormat())
+                cursor.insertHtml(chunk)
+                self._rerender_has_rows = True
+
+        if self._rerender_index < len(self._rerender_pending):
+            return
+
+        self._rerender_timer.stop()
+        self._rerender_pending = []
+        self._rerender_cursor = None
+        self._placeholder = not self._rerender_has_rows
+        if self._placeholder:
+            text = "Ничего не найдено." if self.filter.text().strip() else \\
                 "Сообщений пока нет - новые появятся здесь автоматически."
-            rows = [f'<p align="center" style="color:{self._t["muted"]};margin:24px 0">{text}</p>']
-        self.view.setHtml("".join(rows))
-        if keep_scroll and not at_bottom:
-            bar.setValue(saved)  # значки догрузились - не сбиваем место, где читает пользователь
+            self.view.setHtml(
+                f'<p align="center" style="color:{self._t["muted"]};margin:24px 0">{text}</p>'
+            )
+        bar = self.view.verticalScrollBar()
+        if self._rerender_keep_scroll and not self._rerender_at_bottom:
+            bar.setValue(self._rerender_saved_scroll)
         else:
             self._scroll_to_end()
 
     def _append_lines(self, lines: list) -> None:
+        if self._rerender_timer.isActive():
+            # Keep new live messages in order behind the batch currently rendering.
+            self._rerender_pending.extend(lines)
+            return
         if self._placeholder:
             self.view.clear()
             self._placeholder = False
