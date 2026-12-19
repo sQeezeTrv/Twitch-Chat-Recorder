@@ -53,6 +53,51 @@ class PublicAuthTests(unittest.TestCase):
                 ).fetchone()
             self.assertEqual(row, ("valid-access", "refresh"))
 
+    def test_auth_control_directory_uses_state_storage(self):
+        from core.paths import AUTH_CONTROL_DIR, STATE_DIR
+        self.assertEqual(AUTH_CONTROL_DIR, STATE_DIR / "auth_control")
+
+    def test_transient_validation_error_does_not_trigger_refresh(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "tokens.sqlite"
+            with sqlite3.connect(db) as connection:
+                connection.execute(
+                    "CREATE TABLE tokens (user_id TEXT PRIMARY KEY, token TEXT, refresh TEXT)"
+                )
+                connection.execute(
+                    "INSERT INTO tokens VALUES (?, ?, ?)",
+                    ("200", "saved-access", "saved-refresh"),
+                )
+            with patch.object(public_auth, "DB_PATH", db), patch.object(
+                public_auth, "validate_access_token",
+                new=AsyncMock(side_effect=RuntimeError("Twitch token validation failed (HTTP 503).")),
+            ) as validate, patch.object(
+                public_auth.aiohttp, "ClientSession"
+            ) as session:
+                with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
+                    asyncio.run(public_auth.get_saved_access_token("public", "200"))
+            validate.assert_awaited_once_with("public", "saved-access")
+            session.assert_not_called()
+
+    def test_rotated_token_pair_is_saved_together(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "tokens.sqlite"
+            with sqlite3.connect(db) as connection:
+                connection.execute(
+                    "CREATE TABLE tokens (user_id TEXT PRIMARY KEY, token TEXT, refresh TEXT)"
+                )
+                connection.execute(
+                    "INSERT INTO tokens VALUES (?, ?, ?)",
+                    ("200", "old-access", "old-refresh"),
+                )
+            with patch.object(public_auth, "DB_PATH", db):
+                public_auth._save_rotated_token("200", "new-access", "new-refresh")
+            with sqlite3.connect(db) as connection:
+                row = connection.execute(
+                    "SELECT token, refresh FROM tokens WHERE user_id='200'"
+                ).fetchone()
+            self.assertEqual(row, ("new-access", "new-refresh"))
+
     def test_saved_token_rejects_missing_account_token(self):
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "tokens.sqlite"
