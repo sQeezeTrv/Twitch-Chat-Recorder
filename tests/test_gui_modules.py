@@ -159,6 +159,7 @@ class GuiStructureTests(unittest.TestCase):
 
     def test_log_theme_rerender_is_batched(self):
         panel = LogPanel()
+        panel.show()
         for index in range(260):
             panel.append(20, f"message {index}")
         panel.set_tokens(THEMES["dark"])
