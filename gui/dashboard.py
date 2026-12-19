@@ -4,6 +4,50 @@ from .helpers import make_card, muted_label
 from PySide6.QtWidgets import QGridLayout
 
 
+class AccentLine(QWidget):
+    """Тонкая анимированная линия-акцент под шапкой панели."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(3)
+        self._progress = 0.0
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(2600)
+        self._animation.setStartValue(0.0)
+        self._animation.setEndValue(1.0)
+        self._animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._animation.setLoopCount(-1)
+        self._animation.valueChanged.connect(self._set_progress)
+        self._animation.start()
+
+    def _set_progress(self, value):
+        self._progress = float(value)
+        self.update()
+
+    def paintEvent(self, event):
+        from PySide6.QtGui import QLinearGradient
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bounds = self.rect()
+        base = self.palette().color(QPalette.ColorRole.Highlight)
+        base.setAlpha(55)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(base)
+        painter.drawRoundedRect(bounds, 1.5, 1.5)
+        width = max(24, bounds.width() * 0.22)
+        left = (bounds.width() + width) * self._progress - width
+        gradient = QLinearGradient(left, 0, left + width, 0)
+        glow = self.palette().color(QPalette.ColorRole.Highlight)
+        edge = QColor(glow)
+        edge.setAlpha(0)
+        gradient.setColorAt(0.0, edge)
+        gradient.setColorAt(0.5, glow)
+        gradient.setColorAt(1.0, edge)
+        painter.setBrush(gradient)
+        painter.drawRoundedRect(bounds, 1.5, 1.5)
+        painter.end()
+
+
 class Dashboard(QWidget):
     def __init__(self, window, parent=None):
         super().__init__(parent)
@@ -25,6 +69,8 @@ class Dashboard(QWidget):
         top.addLayout(title_box)
         top.addStretch(1)
         page.addLayout(top)
+        self.accent_line = AccentLine(self)
+        page.addWidget(self.accent_line)
 
         # A wide status hero gives the dashboard a clear visual starting point.
         self.hero = QFrame()
