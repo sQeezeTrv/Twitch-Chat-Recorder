@@ -113,7 +113,9 @@ LIGHT_PRESETS = {
     "Midnight Purple Light": _rainbow_theme(0.78, light=True),
 }
 for _name, _hue in RAINBOW_HUES.items():
-    LIGHT_PRESETS[f"{_name} Light"] = _rainbow_theme(_hue, light=True)
+    # Keep Violet Light distinct from the purple presets by shifting it toward pink.
+    _light_hue = 0.92 if _name == "Violet" else _hue
+    LIGHT_PRESETS[f"{_name} Light"] = _rainbow_theme(_light_hue, light=True)
 
 # Keep all dark choices first, followed by all light choices.
 BUILTIN_PRESETS = {**DARK_PRESETS, **LIGHT_PRESETS}
