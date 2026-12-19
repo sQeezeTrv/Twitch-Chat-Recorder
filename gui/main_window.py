@@ -83,6 +83,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._build_tray()
         self._load_form()
         self.apply_theme()
+        # The editor is built before the initial theme is applied; sync its swatches
+        # now so it reflects a previously saved custom/system theme.
+        self.theme_editor_page.theme_tokens = dict(self._tokens)
+        self.theme_editor_page._refresh_colors()
         self._restore_window_state()
 
         self._log_timer = QTimer(self, interval=100)
@@ -686,6 +690,13 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         stylesheet = QSS.substitute(
             self._tokens, **arrow_images(self._tokens["muted"]),
             font_family=font_family, font_size=font_size,
+        )
+        # Scale every explicit QSS font size as well as the root widget font.
+        font_scale = font_size / 10.0
+        stylesheet = re.sub(
+            r"(font-size:\\s*)([0-9]+(?:\\.[0-9]+)?)(pt)",
+            lambda match: f"{match.group(1)}{float(match.group(2)) * font_scale:.2f}{match.group(3)}",
+            stylesheet,
         )
         radius = max(0, min(28, int(preferences.get("corner_radius", 12))))
         density = max(0, min(12, int(preferences.get("density", 6))))
