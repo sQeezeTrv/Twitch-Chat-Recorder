@@ -9,6 +9,7 @@ import csv
 import hashlib
 import json
 import re
+import sqlite3
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
     QFrame, QSpinBox, QAbstractItemView, QSizePolicy
 )
 
-from core.paths import STATE_DIR
+from core.paths import STATE_DIR, DB_PATH
 
 CHAT_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] ([^:]+?): ?(.*)$")
 
@@ -36,8 +37,8 @@ class Message:
     text: str
 
 
-def read_messages(path: Path, limit: int | None = None) -> list[Message]:
-    messages: list[Message] = []
+def iter_messages(path: Path):
+    """Stream parsed messages without loading an entire recording into memory."""
     try:
         with path.open("r", encoding="utf-8", errors="replace") as stream:
             for line in stream:
@@ -48,11 +49,17 @@ def read_messages(path: Path, limit: int | None = None) -> list[Message]:
                     stamp = datetime.strptime(match.group(1) + " " + match.group(2), "%Y-%m-%d %H:%M:%S")
                 except ValueError:
                     continue
-                messages.append(Message(stamp, match.group(3).strip(), match.group(4)))
-                if limit and len(messages) >= limit:
-                    break
+                yield Message(stamp, match.group(3).strip(), match.group(4))
     except OSError:
-        return []
+        return
+
+
+def read_messages(path: Path, limit: int | None = None) -> list[Message]:
+    messages = []
+    for message in iter_messages(path):
+        messages.append(message)
+        if limit and len(messages) >= limit:
+            break
     return messages
 
 
@@ -162,7 +169,7 @@ class SearchPage(Page):
         scanned = 0
         for path in archive_files(self.owner._recordings_dir()):
             scanned += 1
-            for message in read_messages(path):
+            for message in iter_messages(path):
                 user_hit = needle in message.user.casefold()
                 text_hit = needle in message.text.casefold()
                 if (scope == 0 and (user_hit or text_hit)) or (scope == 1 and text_hit) or (scope == 2 and user_hit):
@@ -512,7 +519,7 @@ class ArchivePage(Page):
                 size = path.stat().st_size
                 total += size
                 empty += size == 0
-                messages += len(read_messages(path))
+                messages += sum(1 for _ in iter_messages(path))
             except OSError:
                 continue
         values = (str(len(files)), human_size(total), f"{messages:,}".replace(",", " "), str(empty))
@@ -538,7 +545,7 @@ class ArchivePage(Page):
                 with path.open("rb") as stream:
                     for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                         digest.update(chunk)
-                parsed = len(read_messages(path))
+                parsed = sum(1 for _ in iter_messages(path))
                 size = path.stat().st_size
                 if not size or not parsed:
                     issues += 1
@@ -559,19 +566,26 @@ class EventsPage(Page):
         self.events = self._load_events()
         row = QHBoxLayout()
         self.file = QComboBox()
+        self.record_time = QLineEdit(placeholderText="Время в записи: ЧЧ:ММ:СС")
+        self.record_time.setMaximumWidth(190)
         self.note = QLineEdit(placeholderText="Например: важный момент, розыгрыш, рейд…")
-        self.add_btn = QPushButton("＋ Добавить заметку")
+        self.add_btn = QPushButton("＋ Добавить")
         self.add_btn.setProperty("kind", "primary")
+        self.auto_btn = QPushButton("Найти всплески")
         row.addWidget(self.file, 1)
+        row.addWidget(self.record_time)
         row.addWidget(self.note, 2)
         row.addWidget(self.add_btn)
+        row.addWidget(self.auto_btn)
         self.root.addLayout(row)
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Дата", "Запись", "Заметка"])
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["Создано", "Время в записи", "Запись", "Событие / заметка"])
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.cellDoubleClicked.connect(self.open_event)
         self.root.addWidget(self.table, 1)
         self.add_btn.clicked.connect(self.add_event)
+        self.auto_btn.clicked.connect(self.detect_activity_spikes)
         self.refresh()
 
     def _load_events(self):
@@ -598,17 +612,26 @@ class EventsPage(Page):
         for event in sorted(self.events, key=lambda x: x.get("created", ""), reverse=True):
             row = self.table.rowCount()
             self.table.insertRow(row)
-            for col, value in enumerate((event.get("created", ""), Path(event.get("file", "")).name, event.get("note", ""))):
-                self.table.setItem(row, col, QTableWidgetItem(value))
+            for col, value in enumerate((event.get("created", ""), event.get("recording_time", "—"),
+                                        Path(event.get("file", "")).name, event.get("note", ""))):
+                cell = QTableWidgetItem(value)
+                if col == 2:
+                    cell.setData(Qt.ItemDataRole.UserRole, event.get("file", ""))
+                self.table.setItem(row, col, cell)
 
     def add_event(self):
         path = self.file.currentData()
         note = self.note.text().strip()
+        recording_time = self.record_time.text().strip()
         if not path or not note:
             QMessageBox.information(self, "Заметка", "Выбери запись и введи текст заметки.")
             return
+        if recording_time and not re.fullmatch(r"\d{2}:\d{2}:\d{2}", recording_time):
+            QMessageBox.information(self, "Время", "Время должно быть в формате ЧЧ:ММ:СС.")
+            return
         self.events.append({"created": datetime.now().astimezone().isoformat(timespec="seconds"),
-                            "file": path, "note": note})
+                            "file": path, "recording_time": recording_time or "—",
+                            "note": note, "kind": "manual"})
         try:
             self._save_events()
         except OSError as exc:
@@ -617,6 +640,46 @@ class EventsPage(Page):
         self.note.clear()
         self.refresh()
 
+    def detect_activity_spikes(self):
+        path = Path(self.file.currentData()) if self.file.currentData() else None
+        if not path or not path.is_file():
+            return
+        counts = Counter()
+        for message in iter_messages(path):
+            counts[message.stamp.replace(second=0, microsecond=0)] += 1
+        if not counts:
+            QMessageBox.information(self, "События", "В выбранной записи нет распознанных сообщений.")
+            return
+        average = sum(counts.values()) / len(counts)
+        threshold = max(5, average * 2.0)
+        existing = {(item.get("file"), item.get("recording_time"), item.get("kind")) for item in self.events}
+        added = 0
+        for minute, count in counts.items():
+            stamp = minute.strftime("%H:%M:%S")
+            key = (str(path), stamp, "auto")
+            if count >= threshold and key not in existing:
+                self.events.append({
+                    "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "file": str(path), "recording_time": stamp,
+                    "note": f"Всплеск активности: {count} сообщений за минуту",
+                    "kind": "auto",
+                })
+                added += 1
+        if added:
+            try:
+                self._save_events()
+            except OSError as exc:
+                QMessageBox.critical(self, "Ошибка", f"Не удалось сохранить события:\n{exc}")
+                return
+        self.refresh()
+        QMessageBox.information(self, "Анализ активности", f"Найдено новых всплесков: {added}. Порог: {threshold:.1f} сообщений/мин.")
+
+    def open_event(self, row, _column):
+        item = self.table.item(row, 2)
+        if item:
+            self.owner.open_workspace_recording(Path(item.data(Qt.ItemDataRole.UserRole) or
+                                                       self.file.currentData() or ""))
+    
 
 class MonitorPage(Page):
     def __init__(self, owner):
@@ -624,7 +687,7 @@ class MonitorPage(Page):
         self.owner = owner
         grid = QGridLayout()
         self.metrics = []
-        for i, title in enumerate(("Бот", "Активные записи", "Файлов в архиве", "Последнее обновление")):
+        for i, title in enumerate(("Бот", "Активные записи", "Файлов в архиве", "SQLite", "Обновлено")):
             frame, value, hint = card(title)
             grid.addWidget(frame, 0, i)
             self.metrics.append((value, hint))
@@ -649,9 +712,19 @@ class MonitorPage(Page):
         state = getattr(owner.runner, "state", "unknown")
         active = sorted(getattr(owner.rec_panel, "_active", set()))
         files = archive_files(owner._recordings_dir())
+        db_state = "Нет базы"
+        db_hint = "tokens.db"
+        if DB_PATH.exists():
+            try:
+                with sqlite3.connect(DB_PATH.as_uri() + "?mode=ro", uri=True, timeout=0.3) as connection:
+                    db_state = str(connection.execute("PRAGMA quick_check").fetchone()[0])
+                db_hint = "Проверка SQLite"
+            except (sqlite3.Error, OSError):
+                db_state = "Ошибка"
+                db_hint = "База недоступна"
         vals = ({"running":"Работает", "stopping":"Останавливается", "stopped":"Остановлен"}.get(state, str(state)),
-                str(len(active)), str(len(files)), time.strftime("%H:%M:%S"))
-        hints = ("Состояние BotService", "Сейчас записываются", "Локальный архив", "Локальное время")
+                str(len(active)), str(len(files)), db_state, time.strftime("%H:%M:%S"))
+        hints = ("Состояние BotService", "Сейчас записываются", "Локальный архив", db_hint, "Локальное время")
         for (value, hint), v, h in zip(self.metrics, vals, hints):
             value.setText(v)
             hint.setText(h)
@@ -668,9 +741,15 @@ class ExportPage(Page):
         self.file = QComboBox()
         self.format = QComboBox()
         self.format.addItems(["TXT", "CSV", "JSON"])
+        self.from_time = QLineEdit(placeholderText="От ЧЧ:ММ:СС")
+        self.from_time.setMaximumWidth(130)
+        self.to_time = QLineEdit(placeholderText="До ЧЧ:ММ:СС")
+        self.to_time.setMaximumWidth(130)
         self.export_btn = QPushButton("Экспортировать…")
         self.export_btn.setProperty("kind", "primary")
         row.addWidget(self.file, 1)
+        row.addWidget(self.from_time)
+        row.addWidget(self.to_time)
         row.addWidget(self.format)
         row.addWidget(self.export_btn)
         self.root.addLayout(row)
@@ -714,10 +793,20 @@ class ExportPage(Page):
                                                  f"{kind.upper()} (*{suffix})")
         if not target:
             return
-        messages = read_messages(path)
+        start_time = self.from_time.text().strip()
+        end_time = self.to_time.text().strip()
+        for value in (start_time, end_time):
+            if value and not re.fullmatch(r"\\d{2}:\\d{2}:\\d{2}", value):
+                QMessageBox.information(self, "Временной диапазон", "Используй формат ЧЧ:ММ:СС.")
+                return
+        messages = [m for m in iter_messages(path)
+                    if (not start_time or m.stamp.strftime("%H:%M:%S") >= start_time)
+                    and (not end_time or m.stamp.strftime("%H:%M:%S") <= end_time)]
         try:
             if kind == "txt":
-                Path(target).write_text(path.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
+                Path(target).write_text("\n".join(
+                    f"[{m.stamp:%Y-%m-%d %H:%M:%S}] {m.user}: {m.text}" for m in messages
+                ) + ("\n" if messages else ""), encoding="utf-8")
             elif kind == "csv":
                 with open(target, "w", newline="", encoding="utf-8-sig") as stream:
                     writer = csv.writer(stream)
