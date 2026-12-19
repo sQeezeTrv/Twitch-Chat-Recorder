@@ -48,14 +48,18 @@ class ThemeEditorDialog(QDialog):
         root.addLayout(preset_row)
         self.preset.currentTextChanged.connect(self._load_preset)
 
-        form = QFormLayout()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        form_widget = QWidget()
+        form = QFormLayout(form_widget)
         for key in COLOR_KEYS:
             button = QPushButton()
             button.setMinimumWidth(150)
             button.clicked.connect(lambda checked=False, token=key: self._choose_color(token))
             self._buttons[key] = button
             form.addRow(LABELS.get(key, key), button)
-        root.addLayout(form)
+        scroll.setWidget(form_widget)
+        root.addWidget(scroll, 1)
 
         self.contrast_label = QLabel()
         self.contrast_label.setWordWrap(True)
