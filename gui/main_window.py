@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QDialog
 import sqlite3
 from .theme import THEMES, QSS, ThemeSwitch, make_palette, palette_is_dark, system_is_dark, repolish, make_app_icon, arrow_images
 from .theme_editor import ThemeEditorPage
-from .theme_manager import validate_theme
+from .theme_manager import BUILTIN_PRESETS, DEFAULT_THEME_BY_MODE, validate_theme
 from .animations import AnimatedStack, animate_widget_snapshot
 from .ambient_background import AmbientBackground
 from .workers import run_in_thread, lookup_logins, fetch_stream_info, scan_chat_statistics, fetch_follower_info
@@ -33,15 +33,32 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.autostart = service.Autostart(APP_NAME)
         self._system_dark_fallback = system_dark_fallback
         self._theme_mode = str(self.qs.value("theme", "system"))
-        self._custom_theme_tokens = None
-        stored_custom = self.qs.value("custom_theme_tokens", "")
-        if stored_custom:
+        if self._theme_mode == "custom":
+            # Migrate the previous single custom theme into the dark slot.
+            self._theme_mode = "dark"
+        if self._theme_mode not in ("dark", "light", "system"):
+            self._theme_mode = "system"
+        self._theme_selections = {
+            mode: str(self.qs.value(f"theme_{mode}_name", default))
+            for mode, default in DEFAULT_THEME_BY_MODE.items()
+        }
+        self._theme_custom_tokens = {"dark": None, "light": None}
+        import json
+        for mode in ("dark", "light"):
+            stored = self.qs.value(f"theme_{mode}_tokens", "")
+            if stored:
+                try:
+                    self._theme_custom_tokens[mode] = validate_theme(json.loads(str(stored)))
+                    self._theme_selections[mode] = "custom"
+                except (ValueError, TypeError):
+                    self._theme_custom_tokens[mode] = None
+        legacy_custom = self.qs.value("custom_theme_tokens", "")
+        if legacy_custom and not self._theme_custom_tokens[self._theme_mode if self._theme_mode in ("dark", "light") else "dark"]:
             try:
-                import json
-                self._custom_theme_tokens = validate_theme(json.loads(str(stored_custom)))
+                self._theme_custom_tokens["dark"] = validate_theme(json.loads(str(legacy_custom)))
+                self._theme_selections["dark"] = "custom"
             except (ValueError, TypeError):
-                self._custom_theme_tokens = None
-                self._theme_mode = "system"
+                pass
         self._tokens = THEMES["light"]
         self._theme_preferences = {
             "font_family": str(self.qs.value("theme_font_family", "")),
@@ -668,12 +685,14 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
 
     # ---------- тема ----------
 
-    def _effective_theme(self) -> str:
-        if self._theme_mode == "custom" and self._custom_theme_tokens:
-            return "custom"
-        if self._theme_mode in THEMES:
+    def _effective_mode(self) -> str:
+        if self._theme_mode in ("dark", "light"):
             return self._theme_mode
         return "dark" if system_is_dark(self._system_dark_fallback) else "light"
+
+    def _effective_theme(self) -> str:
+        mode = self._effective_mode()
+        return self._theme_selections[mode]
 
     def _apply_scaled_stylesheet(self, theme_name: str | None = None) -> None:
         """Apply the theme without scaling fonts, cards, or layout metrics to the window."""
@@ -740,11 +759,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         # The snapshot then fades away, masking the abrupt widget repolish.
         snapshot = self.grab() if animate and self.isVisible() else None
 
-        new_tokens = (
-            dict(self._custom_theme_tokens)
-            if name == "custom" and self._custom_theme_tokens
-            else THEMES[name]
-        )
+        mode = self._effective_mode()
+        if name == "custom":
+            new_tokens = dict(self._theme_custom_tokens[mode] or THEMES[mode])
+        else:
+            new_tokens = dict(BUILTIN_PRESETS.get(name, THEMES.get(name, THEMES[mode])))
         tokens_changed = new_tokens != self._tokens
         self._tokens = new_tokens
         app = QApplication.instance()
@@ -760,7 +779,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             self._theme_preferences.get("background_opacity", 45),
         )
         self.ambient_background.update()
-        theme_is_dark = name == "dark" or (name == "custom" and palette_is_dark(app.palette()))
+        theme_is_dark = mode == "dark"
         self.theme_switch.setCheckedAnimated(theme_is_dark)
         self.theme_switch.setToolTip(
             "Тёмная тема включена" if theme_is_dark else "Светлая тема включена"
@@ -771,6 +790,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             animate_widget_snapshot(self, snapshot, 520)
 
     def set_theme_mode(self, mode: str) -> None:
+        if mode not in ("dark", "light", "system"):
+            return
         self._theme_mode = mode
         self.qs.setValue("theme", mode)
         self.apply_theme(animate=True)
@@ -793,18 +814,37 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         )
         self.ambient_background.update()
 
-    def preview_theme_editor(self, tokens: dict, preferences: dict, animate: bool = False) -> None:
-        """Apply temporary editor changes to the entire application."""
-        self._custom_theme_tokens = validate_theme(tokens)
-        self._theme_mode = "custom"
+    def preview_theme_editor(
+        self, tokens: dict, preferences: dict, animate: bool = False,
+        preset_name: str | None = None,
+    ) -> None:
+        """Preview a preset or a custom palette for the currently selected mode."""
+        mode = self._effective_mode()
+        clean_tokens = validate_theme(tokens)
+        if preset_name in BUILTIN_PRESETS:
+            self._theme_selections[mode] = preset_name
+            self._theme_custom_tokens[mode] = None
+            self.qs.setValue(f"theme_{mode}_name", preset_name)
+            self.qs.remove(f"theme_{mode}_tokens")
+        else:
+            self._theme_selections[mode] = "custom"
+            self._theme_custom_tokens[mode] = clean_tokens
         self._theme_preferences = dict(preferences)
         self.apply_theme(animate=animate)
 
     def save_theme_editor(self, tokens: dict, preferences: dict) -> None:
         import json
+        mode = self._effective_mode()
         self.preview_theme_editor(tokens, preferences)
-        self.qs.setValue("custom_theme_tokens", json.dumps(self._custom_theme_tokens))
-        self.qs.setValue("theme", "custom")
+        self.qs.setValue("theme", self._theme_mode)
+        self.qs.setValue(f"theme_{mode}_name", self._theme_selections[mode])
+        if self._theme_selections[mode] == "custom":
+            self.qs.setValue(
+                f"theme_{mode}_tokens",
+                json.dumps(self._theme_custom_tokens[mode]),
+            )
+        else:
+            self.qs.remove(f"theme_{mode}_tokens")
         for key, setting in (
             ("font_family", "theme_font_family"), ("font_size", "theme_font_size"),
             ("corner_radius", "theme_corner_radius"), ("density", "theme_density"),
@@ -817,13 +857,15 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         """Restore the same clean system-following appearance used on first launch."""
         for key in (
             "custom_theme_tokens", "theme_profiles", "theme_font_family", "theme_font_size",
-            "theme_corner_radius", "theme_density",
+            "theme_corner_radius", "theme_density", "theme_dark_name", "theme_light_name",
+            "theme_dark_tokens", "theme_light_tokens",
             "theme_background_image", "theme_background_opacity",
         ):
             self.qs.remove(key)
         self._theme_mode = "system"
         self.qs.setValue("theme", "system")
-        self._custom_theme_tokens = None
+        self._theme_selections = dict(DEFAULT_THEME_BY_MODE)
+        self._theme_custom_tokens = {"dark": None, "light": None}
         self._theme_preferences = {
             "font_family": "", "font_size": 10,
             "corner_radius": 12, "density": 6, "background_image": "", "background_opacity": 45,
