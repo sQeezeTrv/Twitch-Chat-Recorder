@@ -6,7 +6,8 @@ from twitchio import eventsub
 from twitchio.ext import commands
 from .auth import BOT_SCOPES, OWNER_SCOPES
 from .config import Settings, load_env_values, save_env_values
-from .public_auth import AUTH_CONTROL_DIR, device_code_login
+from .paths import AUTH_CONTROL_DIR
+from .public_auth import device_code_login
 from .helix import HelixClient
 from .rec import RecorderCommands
 LOGGER=logging.getLogger("ChatRecorder")
