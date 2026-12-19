@@ -38,6 +38,7 @@ class ThemeEditorPage(QWidget):
         self.preferences = dict(owner._theme_preferences)
         self._color_buttons = {}
         self._last_preview_tokens = dict(self.theme_tokens)
+        self._active_preset_name = None
         self._preview_timer = QTimer(self)
         self._preview_timer.setSingleShot(True)
         self._preview_timer.setInterval(160)
@@ -282,7 +283,10 @@ class ThemeEditorPage(QWidget):
     def _apply_preview(self):
         animate = self.theme_tokens != self._last_preview_tokens
         self._last_preview_tokens = dict(self.theme_tokens)
-        self.owner.preview_theme_editor(self.theme_tokens, self.preferences, animate=animate)
+        self.owner.preview_theme_editor(
+            self.theme_tokens, self.preferences, animate=animate,
+            preset_name=self._active_preset_name,
+        )
 
     def _flush_preview(self):
         if self._preview_timer.isActive():
@@ -294,6 +298,7 @@ class ThemeEditorPage(QWidget):
 
     def _select_preset(self, name):
         self.theme_tokens = dict(BUILTIN_PRESETS[name])
+        self._active_preset_name = name
         self._refresh_colors()
         self._preview()
 
@@ -301,6 +306,7 @@ class ThemeEditorPage(QWidget):
         color = QColorDialog.getColor(QColor(self.theme_tokens[key]), self, LABELS.get(key, key))
         if color.isValid():
             self.theme_tokens[key] = color.name().lower()
+            self._active_preset_name = None
             self._refresh_colors()
             self._preview()
 
