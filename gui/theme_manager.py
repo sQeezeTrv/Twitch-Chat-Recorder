@@ -31,6 +31,17 @@ def _hex(hue: float, lightness: float, saturation: float) -> str:
     return "#" + "".join(f"{round(channel * 255):02x}" for channel in rgb)
 
 
+def _relative_luminance(color: str) -> float:
+    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_for_generation(first: str, second: str) -> float:
+    a, b = sorted((_relative_luminance(first), _relative_luminance(second)), reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
+
 def _rainbow_theme(hue: float, *, light: bool = False) -> dict:
     """Build a coordinated hue-tinted UI, not merely an accent-color variation."""
     if light:
@@ -45,7 +56,12 @@ def _rainbow_theme(hue: float, *, light: bool = False) -> dict:
             muted=_hex(hue, 0.39, 0.18),
             accent=_hex(hue, 0.43, 0.78),
             accent_hover=_hex(hue, 0.36, 0.82),
-            accent_text=_hex(hue, 0.12, 0.24),
+            accent_text=(
+                "#ffffff"
+                if _contrast_for_generation("#ffffff", _hex(hue, 0.43, 0.78))
+                >= _contrast_for_generation("#111111", _hex(hue, 0.43, 0.78))
+                else "#111111"
+            ),
             accent_soft=_hex(hue, 0.91, 0.58),
             link=_hex(hue, 0.36, 0.82),
             selection=_hex(hue, 0.78, 0.52),

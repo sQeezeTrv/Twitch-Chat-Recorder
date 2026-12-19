@@ -49,6 +49,8 @@ class ThemeManagerTests(unittest.TestCase):
                 self.assertNotEqual(BUILTIN_PRESETS[name]["bg"], THEMES["dark"]["bg"])
                 self.assertNotEqual(BUILTIN_PRESETS[name]["surface"], THEMES["dark"]["surface"])
                 self.assertNotEqual(BUILTIN_PRESETS[name]["bg"], BUILTIN_PRESETS[f"{name} Light"]["bg"])
+                self.assertGreaterEqual(theme_contrast_report(BUILTIN_PRESETS[f"{name} Light"])["accent"], 4.5)
+                self.assertGreaterEqual(theme_contrast_report(BUILTIN_PRESETS[f"{name} Light"])["muted"], 4.5)
 
 
 if __name__ == "__main__":
