@@ -182,6 +182,7 @@ def build_settings_panel(window) -> QWidget:
     }
     window.settings_pages = {}
     settings_stack = QTabWidget()
+    settings_stack.setObjectName("SettingsTabs")
     settings_stack.setDocumentMode(True)
     settings_stack.setMovable(False)
     window.settings_stack = settings_stack
