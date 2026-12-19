@@ -49,6 +49,12 @@ class LogPanel(QWidget):
         layout.addWidget(self.view, 1)
         layout.addLayout(bottom)
 
+        self._render_timer = QTimer(self, interval=0)
+        self._render_timer.timeout.connect(self._render_batch)
+        self._render_pending = []
+        self._render_index = 0
+        self._render_cursor = None
+
         self._search_timer = QTimer(self, singleShot=True, interval=200)
         self._search_timer.timeout.connect(self.rerender)
         self.search.textChanged.connect(lambda *_: self._search_timer.start())
@@ -89,6 +95,8 @@ class LogPanel(QWidget):
 
     def set_tokens(self, tokens: dict) -> None:
         self._t = tokens
+        # Rebuild the rich-text log incrementally; large logs must not block
+        # the GUI thread during a theme switch.
         self.rerender()
 
     def focus_search(self) -> None:
@@ -127,14 +135,30 @@ class LogPanel(QWidget):
         return f'{prefix}<span style="color:{color};{weight}white-space:pre-wrap">{body}</span>'
 
     def rerender(self) -> None:
-        rows = [
-            f"<div>{self._line_html(level, text)}</div>"
-            for level, text in self._entries
-            if self._matches(level, text)
-        ]
-        self.view.setHtml("".join(rows))
-        bar = self.view.verticalScrollBar()
-        bar.setValue(bar.maximum())
+        self._render_timer.stop()
+        self._render_pending = list(self._entries)
+        self._render_index = 0
+        self.view.clear()
+        self._render_cursor = QTextCursor(self.view.document())
+        self._render_timer.start()
+
+    def _render_batch(self) -> None:
+        """Append a bounded number of log rows per event-loop iteration."""
+        stop = min(self._render_index + 120, len(self._render_pending))
+        while self._render_index < stop:
+            level, text = self._render_pending[self._render_index]
+            self._render_index += 1
+            if not self._matches(level, text):
+                continue
+            if not self.view.document().isEmpty():
+                self._render_cursor.insertBlock(QTextBlockFormat(), QTextCharFormat())
+            self._render_cursor.insertHtml(self._line_html(level, text))
+        if self._render_index >= len(self._render_pending):
+            self._render_timer.stop()
+            self._render_pending = []
+            self._render_cursor = None
+            bar = self.view.verticalScrollBar()
+            bar.setValue(bar.maximum())
 
     def _update_counter(self) -> None:
         text = f"Строк: {len(self._entries)}"
