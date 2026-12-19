@@ -796,7 +796,7 @@ class ExportPage(Page):
         start_time = self.from_time.text().strip()
         end_time = self.to_time.text().strip()
         for value in (start_time, end_time):
-            if value and not re.fullmatch(r"\\d{2}:\\d{2}:\\d{2}", value):
+            if value and not re.fullmatch(r"\d{2}:\d{2}:\d{2}", value):
                 QMessageBox.information(self, "Временной диапазон", "Используй формат ЧЧ:ММ:СС.")
                 return
         messages = [m for m in iter_messages(path)
