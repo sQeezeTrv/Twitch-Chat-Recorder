@@ -169,6 +169,7 @@ class StreamStatsPanel(QWidget):
         self.sections = QTabWidget()
         self.sections.setObjectName("StatsTabs")
         self.sections.setDocumentMode(True)
+        self.sections.tabBar().setDrawBase(False)
         self.sections.setMovable(False)
         root.addWidget(self.sections, 1)
 
