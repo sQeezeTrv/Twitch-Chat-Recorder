@@ -373,6 +373,12 @@ class ThemeEditorPage(QWidget):
         self.owner.reset_theme_factory()
         self.theme_tokens = dict(self.owner._tokens)
         self.preferences = dict(self.owner._theme_preferences)
+        controls = (
+            self.font_family, self.font_size, self.glass_enabled, self.glass_opacity,
+            self.corner_radius, self.density, self.background_opacity,
+        )
+        for control in controls:
+            control.blockSignals(True)
         self.font_family.setCurrentFont(QFont(self.preferences.get("font_family") or QApplication.font().family()))
         self.font_size.setValue(int(self.preferences.get("font_size", 10)))
         self.glass_enabled.setChecked(bool(self.preferences.get("glass", False)))
@@ -380,7 +386,8 @@ class ThemeEditorPage(QWidget):
         self.corner_radius.setValue(int(self.preferences.get("corner_radius", 12)))
         self.density.setValue(int(self.preferences.get("density", 6)))
         self.background_opacity.setValue(int(self.preferences.get("background_opacity", 45)))
+        for control in controls:
+            control.blockSignals(False)
         self.background_path.setText("Фоновое изображение не выбрано")
         self._refresh_profiles()
         self._refresh_colors()
-        self.owner.preview_theme_editor(self.theme_tokens, self.preferences)
