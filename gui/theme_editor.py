@@ -363,6 +363,7 @@ class ThemeEditorPage(QWidget):
         try:
             raw = json.loads(str(self.settings.value("theme_profiles", "{}")))
             self.theme_tokens = validate_theme(raw[name])
+            self._active_preset_name = None
         except (KeyError, ValueError, TypeError):
             return
         self._refresh_colors()
@@ -407,6 +408,7 @@ class ThemeEditorPage(QWidget):
         try:
             with open(path, "r", encoding="utf-8") as stream:
                 self.theme_tokens = validate_theme(json.load(stream))
+                self._active_preset_name = None
         except (OSError, ValueError, TypeError) as exc:
             QMessageBox.warning(self, "Импорт темы", str(exc))
             return
@@ -426,7 +428,9 @@ class ThemeEditorPage(QWidget):
     def _save(self):
         self.preferences = self._read_preferences()
         self._preview_timer.stop()
-        self.owner.save_theme_editor(self.theme_tokens, self.preferences)
+        self.owner.save_theme_editor(
+            self.theme_tokens, self.preferences, preset_name=self._active_preset_name,
+        )
         self.owner.statusBar().showMessage("Оформление сохранено", 4000)
 
     def _reset_factory(self):
