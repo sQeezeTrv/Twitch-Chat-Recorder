@@ -46,8 +46,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._theme_preferences = {
             "font_family": str(self.qs.value("theme_font_family", "")),
             "font_size": int(self.qs.value("theme_font_size", 10)),
-            "glass": self.qs.value("theme_glass", False, type=bool),
-            "glass_opacity": int(self.qs.value("theme_glass_opacity", 82)),
             "corner_radius": int(self.qs.value("theme_corner_radius", 12)),
             "density": int(self.qs.value("theme_density", 6)),
             "background_image": str(self.qs.value("theme_background_image", "")),
@@ -680,13 +678,17 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
     def _apply_scaled_stylesheet(self, theme_name: str | None = None) -> None:
         """Apply the theme without scaling fonts, cards, or layout metrics to the window."""
         name = theme_name or self._effective_theme()
-        if getattr(self, "_last_style_theme", None) == name:
-            return
-        self._last_style_theme = name
         preferences = getattr(self, "_theme_preferences", {})
         font_family = str(preferences.get("font_family") or QApplication.font().family())
         font_family = font_family.replace("\\", "").replace('"', "")
         font_size = max(8, min(24, int(preferences.get("font_size", 10))))
+        radius = max(0, min(28, int(preferences.get("corner_radius", 12))))
+        density = max(0, min(12, int(preferences.get("density", 6))))
+        signature = (
+            tuple(sorted(self._tokens.items())), font_family, font_size, radius, density,
+        )
+        if getattr(self, "_last_style_signature", None) == signature:
+            return
         stylesheet = QSS.substitute(
             self._tokens, **arrow_images(self._tokens["muted"]),
             font_family=font_family, font_size=font_size,
@@ -698,8 +700,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             lambda match: f"{match.group(1)}{float(match.group(2)) * font_scale:.2f}{match.group(3)}",
             stylesheet,
         )
-        radius = max(0, min(28, int(preferences.get("corner_radius", 12))))
-        density = max(0, min(12, int(preferences.get("density", 6))))
         pad_y = 4 + density // 3
         pad_x = 8 + density // 2
         stylesheet += (
@@ -707,17 +707,8 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             f"{{ border-radius: {radius}px; }}"
             f"\\nQPushButton, QToolButton {{ padding: {pad_y}px {pad_x}px; }}"
         )
-        if preferences.get("glass", False):
-            surface = QColor(self._tokens["surface"])
-            alpha = max(20, min(95, int(preferences.get("glass_opacity", 82)))) * 255 // 100
-            glass = f"rgba({surface.red()}, {surface.green()}, {surface.blue()}, {alpha})"
-            stylesheet += (
-                f"\\nQFrame#Card, QFrame#StatsMetric, QFrame#StatsSurface, #NavRail, #Header "
-                f"{{ background: {glass}; border: 1px solid rgba(255,255,255,38); }}"
-                f"\\nQFrame#Card:hover, QFrame#StatsMetric:hover "
-                f"{{ background: rgba({surface.red()}, {surface.green()}, {surface.blue()}, {min(255, alpha + 18)}); }}"
-            )
         QApplication.instance().setStyleSheet(stylesheet)
+        self._last_style_signature = signature
 
     def _apply_responsive_layout(self) -> None:
         if getattr(self, "_closing", True):
@@ -743,10 +734,11 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
             if timer is not None:
                 timer.start()
 
-    def apply_theme(self) -> None:
+    def apply_theme(self, animate: bool = False) -> None:
         name = self._effective_theme()
-        previous_name = getattr(self, "_applied_theme", None)
-        snapshot = self.grab() if previous_name is not None and previous_name != name and self.isVisible() else None
+        # Capture the current screen before changing the global Qt stylesheet.
+        # The snapshot then fades away, masking the abrupt widget repolish.
+        snapshot = self.grab() if animate and self.isVisible() else None
 
         self._tokens = (
             dict(self._custom_theme_tokens)
@@ -755,7 +747,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         )
         app = QApplication.instance()
         app.setPalette(make_palette(self._tokens))
-        self._last_style_theme = None
         self._apply_scaled_stylesheet(name)
         self.log_panel.set_tokens(self._tokens)
         self.rec_panel.set_tokens(self._tokens)
@@ -773,12 +764,12 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self._applied_theme = name
 
         if snapshot is not None:
-            animate_widget_snapshot(self, snapshot, 460)
+            animate_widget_snapshot(self, snapshot, 520)
 
     def set_theme_mode(self, mode: str) -> None:
         self._theme_mode = mode
         self.qs.setValue("theme", mode)
-        self.apply_theme()
+        self.apply_theme(animate=True)
 
     def _preview_theme_tokens(self, tokens: dict) -> None:
         """Apply temporary editor colors without persisting them."""
@@ -799,13 +790,13 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         )
         self.ambient_background.update()
 
-    def preview_theme_editor(self, tokens: dict, preferences: dict) -> None:
+    def preview_theme_editor(self, tokens: dict, preferences: dict, animate: bool = False) -> None:
         """Apply temporary editor changes to the entire application."""
         self._custom_theme_tokens = validate_theme(tokens)
         self._theme_mode = "custom"
         self._theme_preferences = dict(preferences)
         self._last_style_theme = None
-        self.apply_theme()
+        self.apply_theme(animate=animate)
 
     def save_theme_editor(self, tokens: dict, preferences: dict) -> None:
         import json
@@ -814,7 +805,6 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.qs.setValue("theme", "custom")
         for key, setting in (
             ("font_family", "theme_font_family"), ("font_size", "theme_font_size"),
-            ("glass", "theme_glass"), ("glass_opacity", "theme_glass_opacity"),
             ("corner_radius", "theme_corner_radius"), ("density", "theme_density"),
             ("background_image", "theme_background_image"),
             ("background_opacity", "theme_background_opacity"),
@@ -825,7 +815,7 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         """Restore the same clean system-following appearance used on first launch."""
         for key in (
             "custom_theme_tokens", "theme_profiles", "theme_font_family", "theme_font_size",
-            "theme_glass", "theme_glass_opacity", "theme_corner_radius", "theme_density",
+            "theme_corner_radius", "theme_density",
             "theme_background_image", "theme_background_opacity",
         ):
             self.qs.remove(key)
@@ -833,10 +823,10 @@ class MainWindow(BotControlMixin, TrayMixin, QMainWindow):
         self.qs.setValue("theme", "system")
         self._custom_theme_tokens = None
         self._theme_preferences = {
-            "font_family": "", "font_size": 10, "glass": False, "glass_opacity": 82,
+            "font_family": "", "font_size": 10,
             "corner_radius": 12, "density": 6, "background_image": "", "background_opacity": 45,
         }
-        self.apply_theme()
+        self.apply_theme(animate=True)
 
     def toggle_theme(self) -> None:
         current = self._effective_theme()
