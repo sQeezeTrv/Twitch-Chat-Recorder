@@ -4,16 +4,15 @@ on:
   push:
     branches:
       - "**"
-  pull_request:
 
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - name: Check out repository (SHA-256 object format)
+        run: |
+          git clone --object-format=sha256 --depth=1 --branch "$GITHUB_REF_NAME" \
+            "https://github.com/$GITHUB_REPOSITORY.git" .
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
