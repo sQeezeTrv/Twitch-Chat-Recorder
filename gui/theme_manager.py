@@ -98,15 +98,26 @@ RAINBOW_HUES = {
     "Violet": 0.78,
 }
 
-BUILTIN_PRESETS = {
+DARK_PRESETS = {
     "Midnight Purple": dict(THEMES["dark"]),
     "Deep Ocean": _rainbow_theme(0.57),
-    "Clean Light": dict(THEMES["light"]),
-    "Emerald": _rainbow_theme(RAINBOW_HUES["Green"]),
 }
 for _name, _hue in RAINBOW_HUES.items():
-    BUILTIN_PRESETS[_name] = _rainbow_theme(_hue)
-    BUILTIN_PRESETS[f"{_name} Light"] = _rainbow_theme(_hue, light=True)
+    if _name == "Green":
+        continue
+    DARK_PRESETS[_name] = _rainbow_theme(_hue)
+
+LIGHT_PRESETS = {"Clean Light": dict(THEMES["light"])}
+for _name, _hue in RAINBOW_HUES.items():
+    LIGHT_PRESETS[f"{_name} Light"] = _rainbow_theme(_hue, light=True)
+
+# Keep all dark choices first, followed by all light choices.
+BUILTIN_PRESETS = {**DARK_PRESETS, **LIGHT_PRESETS}
+DEFAULT_THEME_BY_MODE = {"dark": "Midnight Purple", "light": "Clean Light"}
+PRESET_MODE = {
+    **{name: "dark" for name in DARK_PRESETS},
+    **{name: "light" for name in LIGHT_PRESETS},
+}
 
 
 def contrast_ratio(first: str, second: str) -> float:
